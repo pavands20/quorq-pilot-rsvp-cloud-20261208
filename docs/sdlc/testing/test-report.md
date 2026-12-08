@@ -11,9 +11,19 @@ _No unit-test run yet._
 <!-- sdlc:auto:end unit -->
 
 <!-- sdlc:auto:start dev-checks -->
-### Sprint 3
+### Sprint 4
 
 _No test steps recorded._
+
+### Sprint 3
+
+| Step | Status | Ticket | Finished |
+|---|---|---|---|
+| write_tests | succeeded | US-011 | 2026-12-08 |
+| write_tests | succeeded | US-012 | 2026-12-08 |
+| write_tests | succeeded | US-013 | 2026-12-08 |
+| write_tests | succeeded | US-014 | 2026-12-08 |
+| write_tests | succeeded | US-016 | 2026-12-08 |
 
 ### Sprint 2
 

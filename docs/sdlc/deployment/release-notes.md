@@ -3,6 +3,17 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 62073c330c6d — 2026-12-08
+
+**Commit:** `62073c3`
+
+**Delivered:**
+- US-011: My events list
+- US-012: View public event page
+- US-013: Submit an RSVP
+- US-014: Update an answer by re-using the same email
+- US-016: Manually close and reopen RSVPs
+
 ## 3efc8aab4d27 — 2026-12-08
 
 **Commit:** `3efc8aa`
