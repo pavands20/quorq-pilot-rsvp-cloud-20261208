@@ -97,3 +97,10 @@ RSVP_INVALID_EMAIL = ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "A valid ema
 RSVP_EXTRA_GUESTS_RANGE = ApiError(
     status.HTTP_422_UNPROCESSABLE_ENTITY, "Extra guests must be between 0 and 5."
 )
+
+# POST /public/events/{link_token}/rsvp (AC-042): a new Yes answer is refused because
+# the event has a capacity and existing Yes answers plus their extra guests already
+# reached it. Never raised for No/Maybe (AC-043) or for an event with no capacity set
+# (AC-044); a guest who frees their headcount by changing away from Yes can open space
+# for a later Yes again (AC-045).
+EVENT_FULL = ApiError(status.HTTP_409_CONFLICT, "This event is full.")

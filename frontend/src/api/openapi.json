@@ -760,6 +760,9 @@
           },
           "422": {
             "description": "Name is required. / A valid email is required. / Extra guests must be between 0 and 5."
+          },
+          "409": {
+            "description": "This event is full."
           }
         }
       }
@@ -1157,6 +1160,17 @@
           "timezone": {
             "type": "string",
             "title": "Timezone"
+          },
+          "linkToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linktoken"
           },
           "yesCount": {
             "type": "integer",

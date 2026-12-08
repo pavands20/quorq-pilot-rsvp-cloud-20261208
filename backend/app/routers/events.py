@@ -26,6 +26,7 @@ from app.errors import (
     EVENT_CANNOT_REOPEN_STARTED,
     EVENT_CAPACITY_INVALID,
     EVENT_DESCRIPTION_TOO_LONG,
+    EVENT_FULL,
     EVENT_LOCATION_REQUIRED,
     EVENT_LOCATION_TOO_LONG,
     EVENT_NOT_FOUND,
@@ -231,6 +232,15 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
     earlier answer in place when the same email answers again (FR-6), zeroes extra
     guests for anything but Yes, and refuses a Yes that would push the headcount past
     capacity, or any answer once RSVPs are closed.
+
+    Capacity enforcement (US-015): a new or updated Yes answer is refused with
+    `EVENT_FULL` once the event's own Yes total plus everyone's extra guests would
+    reach or pass its capacity (AC-042). No/Maybe answers are never refused for
+    capacity (AC-043), an event with no capacity set never refuses a Yes for this
+    reason either (AC-044), and the guest's own prior Yes answer (when `existing` is
+    the same row being updated) is excluded from the headcount it is compared
+    against, so a guest who frees their headcount by changing away from Yes lets a
+    later Yes succeed once space opens (AC-045).
     """
     if _event_started(event):
         raise HTTPException(
@@ -252,7 +262,7 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
             others = [r for r in others if r.id != existing.id]
         headcount = sum(1 + r.extra_guests for r in others) + 1 + extra_guests
         if headcount > event.capacity:
-            raise HTTPException(status.HTTP_409_CONFLICT, "This event is full.")
+            raise HTTPException(EVENT_FULL.status_code, EVENT_FULL.message)
 
     now = datetime.now(UTC)
     if existing is not None:

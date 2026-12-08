@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
 from app.errors import (
+    EVENT_FULL,
     EVENT_NOT_FOUND,
     EVENT_RSVP_CLOSED_STARTED,
     RSVP_EXTRA_GUESTS_RANGE,
@@ -69,6 +70,7 @@ def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)])
                 f"{RSVP_EXTRA_GUESTS_RANGE.message}"
             ),
         },
+        EVENT_FULL.status_code: {"description": EVENT_FULL.message},
     },
 )
 def submit_public_rsvp(

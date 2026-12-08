@@ -431,6 +431,8 @@ export interface components {
             start: string;
             /** Timezone */
             timezone: string;
+            /** Linktoken */
+            linkToken?: string | null;
             /**
              * Yescount
              * @default 0
@@ -1197,6 +1199,13 @@ export interface operations {
             };
             /** @description Event not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This event is full. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
