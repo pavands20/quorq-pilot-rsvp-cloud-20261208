@@ -25,11 +25,17 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
+from app.models import Session as SessionRecord
 from app.models import User
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
 TOKEN_LIFETIME = timedelta(hours=12)
+
+# AC-065 / NFR-004: a session untouched this long is rejected as expired through
+# inactivity. Each accepted request slides `last_activity_at` forward, so an organiser
+# who keeps using the app is never logged out mid-session.
+SESSION_INACTIVITY_WINDOW = timedelta(hours=2)
 
 _ALGORITHM = "HS256"
 _SECRET = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32)
@@ -101,6 +107,56 @@ def issue_token(user: User) -> str:
     return jwt.encode(claims, _SECRET, algorithm=_ALGORITHM)
 
 
+def create_session(session: Session, user: User) -> str:
+    """Starts a server-side session for `user` (AC-065) and returns its bearer token."""
+    now = datetime.now(UTC)
+    token = secrets.token_urlsafe(32)
+    session.add(
+        SessionRecord(
+            id=str(uuid4()),
+            organiser_id=getattr(user, _KEY),
+            token=token,
+            created_at=now,
+            last_activity_at=now,
+        )
+    )
+    session.flush()
+    return token
+
+
+def validate_session(session: Session, token: str) -> User | None:
+    """The organiser a bearer token still grants access to, or None (AC-065).
+
+    None when the token is unknown, was revoked by sign-out, has gone unused past
+    `SESSION_INACTIVITY_WINDOW`, or belongs to an organiser account that no longer
+    exists. A session that is still valid has its activity clock slid forward, so
+    continued use never expires it mid-session.
+    """
+    record = session.scalars(select(SessionRecord).where(SessionRecord.token == token)).first()
+    if record is None or record.revoked_at is not None:
+        return None
+    now = datetime.now(UTC)
+    last_activity = record.last_activity_at
+    if last_activity.tzinfo is None:
+        last_activity = last_activity.replace(tzinfo=UTC)
+    if now - last_activity > SESSION_INACTIVITY_WINDOW:
+        return None
+    user = session.get(User, record.organiser_id)
+    if user is None:
+        return None
+    record.last_activity_at = now
+    session.flush()
+    return user
+
+
+def revoke_session(session: Session, token: str) -> None:
+    """Ends the session this token names (sign-out, AC-065). Silent when unknown."""
+    record = session.scalars(select(SessionRecord).where(SessionRecord.token == token)).first()
+    if record is not None and record.revoked_at is None:
+        record.revoked_at = datetime.now(UTC)
+        session.flush()
+
+
 def _refused() -> HTTPException:
     return HTTPException(
         status.HTTP_401_UNAUTHORIZED,
@@ -113,14 +169,25 @@ def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> User:
-    """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
+    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+
+    Accepts either kind of bearer token this scaffold issues: the JWT from
+    `/auth/login` (decoded below) and the opaque, server-side session token from
+    `/auth/sign-up` and `/auth/sign-in` (`validate_session`, checked when the token
+    does not decode as a JWT at all), so a route guarded by this dependency works
+    for whichever one a caller signed in with.
+    """
     if credentials is None:
         raise _refused()
     try:
         claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
         key = _KEY_COLUMN.type.python_type(claims["sub"])
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
+        user = validate_session(session, credentials.credentials)
+        if user is None:
+            raise _refused() from None
+        session.commit()
+        return user
     user = session.get(User, key)
     if user is None:
         raise _refused()

@@ -5,6 +5,8 @@ generated route returns until it has been implemented. Every model is an ApiMode
 so its JSON uses camelCase names (app/api_model.py).
 """
 
+from pydantic import EmailStr, Field
+
 from app.api_model import ApiModel
 
 
@@ -30,3 +32,53 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class SignUpRequest(ApiModel):
+    """POST /auth/sign-up. Email format and password length are enforced here, at the
+    model, so an organiser sees a clear message (AC-002, AC-004) before any handler runs.
+    """
+
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+
+class SignUpResponse(ApiModel):
+    """What a successful sign-up returns: the new organiser, signed in (AC-001)."""
+
+    id: str
+    email: str
+    token: str
+
+
+class SignInRequest(ApiModel):
+    """POST /auth/sign-in. Not validated beyond presence: a format or existence check here
+    would let a client tell an unregistered email apart from a wrong password (AC-006).
+    """
+
+    email: str
+    password: str
+
+
+class SignInResponse(ApiModel):
+    """What a successful sign-in returns: the organiser, with a session started (AC-005)."""
+
+    id: str
+    email: str
+    token: str
+
+
+class SignOutResponse(ApiModel):
+    """What POST /auth/sign-out returns: confirmation that the session is revoked (AC-007)."""
+
+    detail: str = "Signed out."
+
+
+class MeResponse(ApiModel):
+    """What GET /me returns when the session is valid: the signed-in organiser, resolved
+    for the SPA on load (AC-010). A session that is expired, signed out or belongs to a
+    removed account never reaches this model: it is refused with SESSION_INVALID instead.
+    """
+
+    id: str
+    email: str

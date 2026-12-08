@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
@@ -7,9 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Input, Label, Checkbox, Table, THead, TBody, TR, TH, TD } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Check, Users, FileText, Calendar, ArrowRight, AlertCircle } = Icons;
 
 // Create Account - Event RSVP Cloud. Pre-sign-in full page, Obsidian direction.
@@ -25,7 +24,10 @@ const ACCOUNT_FACTS = [
   { term: "Your password", detail: "Kept as a salted hash. Never stored or shown in plain text." },
   { term: "If you forget it", detail: "No reset. This version sends no email at all." },
   { term: "Your session", detail: "Ends when you sign out, or after 14 days of no activity." },
-  { term: "Guest emails", detail: "Visible to you on your own guest lists. Never on the public page." },
+  {
+    term: "Guest emails",
+    detail: "Visible to you on your own guest lists. Never on the public page.",
+  },
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -88,15 +90,24 @@ export default function Screen() {
       next.password = "Too short. Use at least 8 characters; this one has " + password.length + ".";
 
     setErrors(next);
-    if (next.email) { emailRef.current && emailRef.current.focus(); return; }
-    if (next.password) { passwordRef.current && passwordRef.current.focus(); return; }
+    if (next.email) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (next.password) {
+      passwordRef.current?.focus();
+      return;
+    }
 
     setStatus("submitting");
     timerRef.current = setTimeout(() => {
       if (REGISTERED_EMAILS.indexOf(mail.toLowerCase()) !== -1) {
         setStatus("idle");
-        setErrors({ email: "This email is already registered. Sign in with it instead.", duplicate: true });
-        emailRef.current && emailRef.current.focus();
+        setErrors({
+          email: "This email is already registered. Sign in with it instead.",
+          duplicate: true,
+        });
+        emailRef.current?.focus();
       } else {
         setStatus("done");
       }
@@ -108,7 +119,12 @@ export default function Screen() {
   return (
     <div
       className="min-h-screen w-full"
-      style={{ ...vars, backgroundColor: brand.backgroundColor, color: brand.primaryColor, fontFamily: brand.fontBody }}
+      style={{
+        ...vars,
+        backgroundColor: brand.backgroundColor,
+        color: brand.primaryColor,
+        fontFamily: brand.fontBody,
+      }}
     >
       <style>{CSS}</style>
 
@@ -147,7 +163,10 @@ export default function Screen() {
             <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
               Create your organiser account
             </h1>
-            <p className="mt-3 max-w-[52ch] text-base leading-relaxed" style={{ color: brand.neutralColor }}>
+            <p
+              className="mt-3 max-w-[52ch] text-base leading-relaxed"
+              style={{ color: brand.neutralColor }}
+            >
               Publish an event, share one link, and see who is coming. Your guests answer in under a
               minute and never make an account.
             </p>
@@ -168,7 +187,10 @@ export default function Screen() {
                   </span>
                   <div>
                     <h2 className="text-xl font-bold tracking-tight">Account created</h2>
-                    <p className="mt-2 text-sm leading-relaxed" style={{ color: brand.neutralColor }}>
+                    <p
+                      className="mt-2 text-sm leading-relaxed"
+                      style={{ color: brand.neutralColor }}
+                    >
                       You are signed in as{" "}
                       <span className="font-semibold" style={{ color: brand.primaryColor }}>
                         {email.trim()}
@@ -200,10 +222,18 @@ export default function Screen() {
                 style={{ ...rule, borderRadius: r }}
               >
                 <div>
-                  <Label htmlFor="su-email" className={labelCls} style={{ color: brand.primaryColor }}>
+                  <Label
+                    htmlFor="su-email"
+                    className={labelCls}
+                    style={{ color: brand.primaryColor }}
+                  >
                     Email address
                   </Label>
-                  <p id="su-email-help" className="mt-1 text-sm" style={{ color: brand.neutralColor }}>
+                  <p
+                    id="su-email-help"
+                    className="mt-1 text-sm"
+                    style={{ color: brand.neutralColor }}
+                  >
                     You will sign in with this.
                   </p>
                   <Input
@@ -251,7 +281,11 @@ export default function Screen() {
 
                 <div className="mt-6">
                   <div className="flex items-baseline justify-between gap-3">
-                    <Label htmlFor="su-password" className={labelCls} style={{ color: brand.primaryColor }}>
+                    <Label
+                      htmlFor="su-password"
+                      className={labelCls}
+                      style={{ color: brand.primaryColor }}
+                    >
                       Password
                     </Label>
                     <span
@@ -264,7 +298,11 @@ export default function Screen() {
                       {password.length} / 8
                     </span>
                   </div>
-                  <p id="su-pass-help" className="mt-1 text-sm" style={{ color: brand.neutralColor }}>
+                  <p
+                    id="su-pass-help"
+                    className="mt-1 text-sm"
+                    style={{ color: brand.neutralColor }}
+                  >
                     At least 8 characters. Stored only as a salted hash.
                   </p>
                   <Input
@@ -304,7 +342,11 @@ export default function Screen() {
                       className="obs-f h-5 w-5"
                       style={{ accentColor: brand.primaryColor }}
                     />
-                    <Label htmlFor="su-show" className="text-sm" style={{ color: brand.neutralColor }}>
+                    <Label
+                      htmlFor="su-show"
+                      className="text-sm"
+                      style={{ color: brand.neutralColor }}
+                    >
                       Show password
                     </Label>
                   </div>
@@ -326,24 +368,25 @@ export default function Screen() {
                   {busy ? "Creating account..." : "Create account"}
                 </Button>
 
-                <div
-                  className="mt-6 border-l-2 pl-4"
-                  style={{ borderColor: brand.accentColor }}
-                >
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: brand.accentColor }}>
+                <div className="mt-6 border-l-2 pl-4" style={{ borderColor: brand.accentColor }}>
+                  <p
+                    className="text-[11px] font-bold uppercase tracking-[0.14em]"
+                    style={{ color: brand.accentColor }}
+                  >
                     No password recovery
                   </p>
                   <p className="mt-1 text-sm leading-relaxed" style={{ color: brand.neutralColor }}>
-                    This version sends no email, so there is no reset link and no recovery code. If you
-                    forget this password, the account and its guest lists cannot be reached again. Keep
-                    it in a password manager.
+                    This version sends no email, so there is no reset link and no recovery code. If
+                    you forget this password, the account and its guest lists cannot be reached
+                    again. Keep it in a password manager.
                   </p>
                 </div>
               </form>
             )}
 
             <p className="mt-6 text-sm" style={{ color: brand.neutralColor }}>
-              Sandbox data: <span style={{ fontVariantNumeric: "tabular-nums" }}>mara.kaur@lindenrowfc.org</span>{" "}
+              Sandbox data:{" "}
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>mara.kaur@lindenrowfc.org</span>{" "}
               is already taken, so you can see the duplicate-email message.
             </p>
           </section>
@@ -384,7 +427,10 @@ export default function Screen() {
                       >
                         {f.term}
                       </TH>
-                      <TD className="py-3 align-top leading-relaxed" style={{ color: brand.neutralColor }}>
+                      <TD
+                        className="py-3 align-top leading-relaxed"
+                        style={{ color: brand.neutralColor }}
+                      >
                         {f.detail}
                       </TD>
                     </TR>
@@ -395,17 +441,34 @@ export default function Screen() {
 
             <div className="mt-8 border-2 p-5" style={{ ...rule, borderRadius: r }}>
               <h3 className="text-sm font-bold uppercase tracking-[0.14em]">After you register</h3>
-              <ol className="mt-3 space-y-3 text-sm leading-relaxed" style={{ color: brand.neutralColor }}>
+              <ol
+                className="mt-3 space-y-3 text-sm leading-relaxed"
+                style={{ color: brand.neutralColor }}
+              >
                 <li className="flex gap-3">
-                  <Calendar className="mt-0.5 h-4 w-4 shrink-0" style={{ color: brand.primaryColor }} aria-hidden="true" />
+                  <Calendar
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: brand.primaryColor }}
+                    aria-hidden="true"
+                  />
                   <span>Create an event with its date, start time, timezone and location.</span>
                 </li>
                 <li className="flex gap-3">
-                  <Users className="mt-0.5 h-4 w-4 shrink-0" style={{ color: brand.primaryColor }} aria-hidden="true" />
-                  <span>Share the link we generate. Anyone who has it can answer Yes, No or Maybe.</span>
+                  <Users
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: brand.primaryColor }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Share the link we generate. Anyone who has it can answer Yes, No or Maybe.
+                  </span>
                 </li>
                 <li className="flex gap-3">
-                  <FileText className="mt-0.5 h-4 w-4 shrink-0" style={{ color: brand.primaryColor }} aria-hidden="true" />
+                  <FileText
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: brand.primaryColor }}
+                    aria-hidden="true"
+                  />
                   <span>Read the guest list, filter it by answer, and export it as a CSV.</span>
                 </li>
               </ol>
@@ -417,8 +480,8 @@ export default function Screen() {
       <footer className="mx-auto w-full max-w-5xl px-4 pb-12 sm:px-8">
         <div className="border-t-2 pt-4" style={rule}>
           <p className="text-sm" style={{ color: brand.neutralColor }}>
-            Event RSVP Cloud is free to use. There is no payment, ticketing or invitation email in this
-            version.{" "}
+            Event RSVP Cloud is free to use. There is no payment, ticketing or invitation email in
+            this version.{" "}
             <button
               type="button"
               onClick={() => navigate("sign-in")}

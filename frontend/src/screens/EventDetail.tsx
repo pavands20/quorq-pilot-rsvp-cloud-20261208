@@ -8,9 +8,8 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Select, Badge, Stat, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Search, Check, FileText, Trash, Edit, Download, ArrowLeft } = Icons;
 
 const EVENT = {
@@ -26,14 +25,70 @@ const EVENT = {
 };
 
 const RSVPS = [
-  { id: "r1", name: "Marta Kowalczyk", email: "marta.kowalczyk@gmail.com", response: "Yes", extra_guests: 2, answered_at: "07 Dec, 12:36" },
-  { id: "r2", name: "Hannah Osei", email: "hannah.osei@leedsmail.co.uk", response: "Yes", extra_guests: 3, answered_at: "07 Dec, 09:14" },
-  { id: "r3", name: "Ciara Donnelly", email: "ciara.donnelly@gmail.com", response: "Maybe", extra_guests: 0, answered_at: "08 Dec, 07:15" },
-  { id: "r4", name: "Declan Ryan", email: "d.ryan@ashgrovefc.org", response: "Yes", extra_guests: 0, answered_at: "05 Dec, 21:03" },
-  { id: "r5", name: "Tomas Beltran", email: "t.beltran@correo.es", response: "No", extra_guests: 0, answered_at: "04 Dec, 17:22" },
-  { id: "r6", name: "Jakub Nowak", email: "jnowak@protonmail.com", response: "Yes", extra_guests: 1, answered_at: "03 Dec, 19:58" },
-  { id: "r7", name: "Priya Nandakumar", email: "priya.n@outlook.com", response: "Maybe", extra_guests: 0, answered_at: "02 Dec, 20:41" },
-  { id: "r8", name: "Owen Fletcher", email: "owen.fletcher@kestrelbuild.co.uk", response: "No", extra_guests: 0, answered_at: "02 Dec, 13:41" },
+  {
+    id: "r1",
+    name: "Marta Kowalczyk",
+    email: "marta.kowalczyk@gmail.com",
+    response: "Yes",
+    extra_guests: 2,
+    answered_at: "07 Dec, 12:36",
+  },
+  {
+    id: "r2",
+    name: "Hannah Osei",
+    email: "hannah.osei@leedsmail.co.uk",
+    response: "Yes",
+    extra_guests: 3,
+    answered_at: "07 Dec, 09:14",
+  },
+  {
+    id: "r3",
+    name: "Ciara Donnelly",
+    email: "ciara.donnelly@gmail.com",
+    response: "Maybe",
+    extra_guests: 0,
+    answered_at: "08 Dec, 07:15",
+  },
+  {
+    id: "r4",
+    name: "Declan Ryan",
+    email: "d.ryan@ashgrovefc.org",
+    response: "Yes",
+    extra_guests: 0,
+    answered_at: "05 Dec, 21:03",
+  },
+  {
+    id: "r5",
+    name: "Tomas Beltran",
+    email: "t.beltran@correo.es",
+    response: "No",
+    extra_guests: 0,
+    answered_at: "04 Dec, 17:22",
+  },
+  {
+    id: "r6",
+    name: "Jakub Nowak",
+    email: "jnowak@protonmail.com",
+    response: "Yes",
+    extra_guests: 1,
+    answered_at: "03 Dec, 19:58",
+  },
+  {
+    id: "r7",
+    name: "Priya Nandakumar",
+    email: "priya.n@outlook.com",
+    response: "Maybe",
+    extra_guests: 0,
+    answered_at: "02 Dec, 20:41",
+  },
+  {
+    id: "r8",
+    name: "Owen Fletcher",
+    email: "owen.fletcher@kestrelbuild.co.uk",
+    response: "No",
+    extra_guests: 0,
+    answered_at: "02 Dec, 13:41",
+  },
 ];
 
 const COLUMNS = [
@@ -44,7 +99,10 @@ const COLUMNS = [
   { key: "answered_at", label: "Answered" },
 ];
 
-const HEADCOUNT = RSVPS.filter((r) => r.response === "Yes").reduce((n, r) => n + 1 + r.extra_guests, 0);
+const HEADCOUNT = RSVPS.filter((r) => r.response === "Yes").reduce(
+  (n, r) => n + 1 + r.extra_guests,
+  0,
+);
 const COUNTS = {
   Yes: RSVPS.filter((r) => r.response === "Yes").length,
   No: RSVPS.filter((r) => r.response === "No").length,
@@ -69,20 +127,26 @@ export default function Screen() {
   const cancelRef = React.useRef(null);
   const deleteRef = React.useRef(null);
 
-  const later = (fn, ms) => { timers.current.push(setTimeout(fn, ms)); };
+  const later = (fn, ms) => {
+    timers.current.push(setTimeout(fn, ms));
+  };
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   React.useEffect(() => {
     if (!confirming) return;
     if (cancelRef.current) cancelRef.current.focus();
-    const onKey = (e) => { if (e.key === "Escape") closeDialog(); };
+    const onKey = (e) => {
+      if (e.key === "Escape") closeDialog();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [confirming]);
 
   const closeDialog = () => {
     setConfirming(false);
-    later(() => { if (deleteRef.current) deleteRef.current.focus(); }, 0);
+    later(() => {
+      if (deleteRef.current) deleteRef.current.focus();
+    }, 0);
   };
 
   const copyLink = () => {
@@ -90,12 +154,16 @@ export default function Screen() {
     try {
       const w = navigator.clipboard && navigator.clipboard.writeText(text);
       if (w && w.then) {
-        w.then(() => { setCopy("done"); later(() => setCopy("idle"), 2600); })
-         .catch(() => setCopy("error"));
+        w.then(() => {
+          setCopy("done");
+          later(() => setCopy("idle"), 2600);
+        }).catch(() => setCopy("error"));
         return;
       }
       setCopy("error");
-    } catch (e) { setCopy("error"); }
+    } catch (e) {
+      setCopy("error");
+    }
   };
 
   const runExport = () => {
@@ -105,7 +173,10 @@ export default function Screen() {
 
   const refresh = () => {
     setTableState("loading");
-    later(() => { setTableState("ready"); setSyncedAt("08 Dec, 10:02"); }, 800);
+    later(() => {
+      setTableState("ready");
+      setSyncedAt("08 Dec, 10:02");
+    }, 800);
   };
 
   const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -113,20 +184,32 @@ export default function Screen() {
   const label = "text-[11px] uppercase tracking-[0.14em]";
 
   const Keyline = ({ children, className = "" }) => (
-    <div className={"border-2 " + className} style={{ borderColor: ink }}>{children}</div>
+    <div className={"border-2 " + className} style={{ borderColor: ink }}>
+      {children}
+    </div>
   );
 
   if (deleted) {
     return (
-      <div className="min-h-full bg-white px-4 py-8 sm:px-8" style={{ fontFamily: brand.fontBody, color: ink }}>
+      <div
+        className="min-h-full bg-white px-4 py-8 sm:px-8"
+        style={{ fontFamily: brand.fontBody, color: ink }}
+      >
         <div className="mx-auto max-w-[760px]">
-          <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]" style={{ fontFamily: brand.fontHeading }}>
+          <h1
+            className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]"
+            style={{ fontFamily: brand.fontHeading }}
+          >
             Event deleted
           </h1>
           <div className="mt-6 border-2 p-6" style={{ borderColor: ink }}>
             <Empty
               title={EVENT.title + " is gone"}
-              description={"The event, its 8 RSVPs and the link " + EVENT.link + " were removed. The link no longer opens anything."}
+              description={
+                "The event, its 8 RSVPs and the link " +
+                EVENT.link +
+                " were removed. The link no longer opens anything."
+              }
               action={<Button onClick={() => navigate("events")}>Back to my events</Button>}
             />
           </div>
@@ -146,11 +229,13 @@ export default function Screen() {
       `}</style>
 
       <div className="mx-auto max-w-[1100px] px-4 py-6 sm:px-8 sm:py-8">
-
         <button
           type="button"
           onClick={() => navigate("events")}
-          className={"inline-flex min-h-[44px] items-center gap-2 text-sm font-medium hover:underline " + focusRing}
+          className={
+            "inline-flex min-h-[44px] items-center gap-2 text-sm font-medium hover:underline " +
+            focusRing
+          }
           style={ringStyle}
         >
           <ArrowLeft size={14} aria-hidden="true" />
@@ -159,12 +244,19 @@ export default function Screen() {
 
         <header className="mt-2 flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-[260px] max-w-[620px]">
-            <h1 className="text-[30px] font-bold leading-[1.08] tracking-[-0.025em] sm:text-[38px]" style={{ fontFamily: brand.fontHeading }}>
+            <h1
+              className="text-[30px] font-bold leading-[1.08] tracking-[-0.025em] sm:text-[38px]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               {EVENT.title}
             </h1>
             <p className="mt-3 text-[15px] leading-[1.5]" style={{ color: muted }}>
-              <span style={{ fontVariantNumeric: "tabular-nums", color: ink }}>{EVENT.date}, {EVENT.time} {EVENT.tzLabel}</span>
-              <span className="mx-2" aria-hidden="true">/</span>
+              <span style={{ fontVariantNumeric: "tabular-nums", color: ink }}>
+                {EVENT.date}, {EVENT.time} {EVENT.tzLabel}
+              </span>
+              <span className="mx-2" aria-hidden="true">
+                /
+              </span>
               {EVENT.location}
             </p>
             <p className="mt-1 text-[13px]" style={{ color: muted }}>
@@ -180,8 +272,16 @@ export default function Screen() {
               ref={deleteRef}
               type="button"
               onClick={() => setConfirming(true)}
-              className={"inline-flex min-h-[44px] items-center gap-2 border-2 px-4 text-sm font-semibold " + focusRing}
-              style={{ borderColor: accent, color: accent, outlineColor: accent, borderRadius: brand.radius }}
+              className={
+                "inline-flex min-h-[44px] items-center gap-2 border-2 px-4 text-sm font-semibold " +
+                focusRing
+              }
+              style={{
+                borderColor: accent,
+                color: accent,
+                outlineColor: accent,
+                borderRadius: brand.radius,
+              }}
             >
               <Trash size={14} aria-hidden="true" /> Delete
             </button>
@@ -190,27 +290,57 @@ export default function Screen() {
 
         {/* Public link: the signature block of this product */}
         <section className="mt-8" aria-labelledby="link-h">
-          <h2 id="link-h" className={label + " font-semibold"} style={{ color: muted }}>Public link</h2>
-          <div className="mt-2 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" style={{ backgroundColor: ink, color: "#ffffff", borderRadius: brand.radius }}>
-            <code className="break-all text-[15px] tracking-[0.01em]" style={{ fontVariantNumeric: "tabular-nums" }}>{EVENT.link}</code>
+          <h2 id="link-h" className={label + " font-semibold"} style={{ color: muted }}>
+            Public link
+          </h2>
+          <div
+            className="mt-2 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+            style={{ backgroundColor: ink, color: "#ffffff", borderRadius: brand.radius }}
+          >
+            <code
+              className="break-all text-[15px] tracking-[0.01em]"
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              {EVENT.link}
+            </code>
             <button
               type="button"
               onClick={copyLink}
-              className={"inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors duration-150 hover:bg-white " + focusRing}
-              style={{ borderColor: "#ffffff", color: "#ffffff", outlineColor: accent, borderRadius: brand.radius }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = ink; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "#ffffff"; }}
+              className={
+                "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors duration-150 hover:bg-white " +
+                focusRing
+              }
+              style={{
+                borderColor: "#ffffff",
+                color: "#ffffff",
+                outlineColor: accent,
+                borderRadius: brand.radius,
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = ink;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = "#ffffff";
+              }}
             >
-              {copy === "done" ? <Check size={14} aria-hidden="true" /> : <FileText size={14} aria-hidden="true" />}
+              {copy === "done" ? (
+                <Check size={14} aria-hidden="true" />
+              ) : (
+                <FileText size={14} aria-hidden="true" />
+              )}
               {copy === "done" ? "Copied" : "Copy link"}
             </button>
           </div>
-          <p aria-live="polite" className="mt-2 text-[13px]" style={{ color: copy === "error" ? accent : muted }}>
+          <p
+            aria-live="polite"
+            className="mt-2 text-[13px]"
+            style={{ color: copy === "error" ? accent : muted }}
+          >
             {copy === "error"
               ? "The browser blocked copying. Select the link above and copy it by hand."
               : copy === "done"
-              ? "Link copied. Anyone with it can answer; nobody can guess it."
-              : "Share this with your guests. They answer without an account."}
+                ? "Link copied. Anyone with it can answer; nobody can guess it."
+                : "Share this with your guests. They answer without an account."}
           </p>
         </section>
 
@@ -218,9 +348,20 @@ export default function Screen() {
         <section className="mt-6" aria-labelledby="state-h">
           <Keyline className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 id="state-h" className="text-[17px] font-semibold tracking-[-0.01em]" style={{ fontFamily: brand.fontHeading }}>
+              <h2
+                id="state-h"
+                className="text-[17px] font-semibold tracking-[-0.01em]"
+                style={{ fontFamily: brand.fontHeading }}
+              >
                 {closed ? "RSVPs are closed" : "RSVPs are open"}
-                <Badge className="ml-3 align-middle" style={closed ? { backgroundColor: accent, color: "#ffffff" } : { backgroundColor: ink, color: "#ffffff" }}>
+                <Badge
+                  className="ml-3 align-middle"
+                  style={
+                    closed
+                      ? { backgroundColor: accent, color: "#ffffff" }
+                      : { backgroundColor: ink, color: "#ffffff" }
+                  }
+                >
                   {closed ? "Closed" : "Open"}
                 </Badge>
               </h2>
@@ -242,10 +383,19 @@ export default function Screen() {
 
         {/* Counts */}
         <section className="mt-6" aria-labelledby="counts-h">
-          <h2 id="counts-h" className="sr-only">Response counts</h2>
-          <div className="grid grid-cols-2 gap-[2px] border-2 sm:grid-cols-4" style={{ borderColor: ink, backgroundColor: ink }}>
+          <h2 id="counts-h" className="sr-only">
+            Response counts
+          </h2>
+          <div
+            className="grid grid-cols-2 gap-[2px] border-2 sm:grid-cols-4"
+            style={{ borderColor: ink, backgroundColor: ink }}
+          >
             <div className="bg-white p-4 sm:p-5" style={{ fontVariantNumeric: "tabular-nums" }}>
-              <Stat label="Headcount" value={HEADCOUNT + " of " + EVENT.capacity} hint="Yes answers plus their extra guests" />
+              <Stat
+                label="Headcount"
+                value={HEADCOUNT + " of " + EVENT.capacity}
+                hint="Yes answers plus their extra guests"
+              />
             </div>
             <div className="bg-white p-4 sm:p-5" style={{ fontVariantNumeric: "tabular-nums" }}>
               <Stat label="Yes" value={String(COUNTS.Yes)} hint="6 extra guests named" />
@@ -263,11 +413,16 @@ export default function Screen() {
         <section className="mt-10" aria-labelledby="guests-h">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 id="guests-h" className="text-[22px] font-bold tracking-[-0.02em]" style={{ fontFamily: brand.fontHeading }}>
+              <h2
+                id="guests-h"
+                className="text-[22px] font-bold tracking-[-0.02em]"
+                style={{ fontFamily: brand.fontHeading }}
+              >
                 Guest list
               </h2>
               <p className="mt-1 text-[13px]" style={{ color: muted }}>
-                <span style={{ fontVariantNumeric: "tabular-nums" }}>{RSVPS.length} answers</span>. Search a name or email, or filter by response.
+                <span style={{ fontVariantNumeric: "tabular-nums" }}>{RSVPS.length} answers</span>.
+                Search a name or email, or filter by response.
               </p>
             </div>
             <Button onClick={runExport} disabled={exportState === "working"}>
@@ -276,14 +431,20 @@ export default function Screen() {
             </Button>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t-2 pt-2" style={{ borderColor: ink }}>
+          <div
+            className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t-2 pt-2"
+            style={{ borderColor: ink }}
+          >
             <p className="text-[12px]" style={{ color: muted, fontVariantNumeric: "tabular-nums" }}>
               {tableState === "loading" ? "Refreshing answers" : "Counts as of " + syncedAt}
             </p>
             <button
               type="button"
               onClick={refresh}
-              className={"min-h-[44px] text-[12px] font-semibold uppercase tracking-[0.12em] hover:underline " + focusRing}
+              className={
+                "min-h-[44px] text-[12px] font-semibold uppercase tracking-[0.12em] hover:underline " +
+                focusRing
+              }
               style={ringStyle}
             >
               Refresh
@@ -309,12 +470,18 @@ export default function Screen() {
           </p>
         </section>
 
-        <section className="mt-8 border-t-2 pt-4" style={{ borderColor: ink }} aria-labelledby="privacy-h">
-          <h2 id="privacy-h" className={label + " font-semibold"} style={{ color: muted }}>Who sees what</h2>
+        <section
+          className="mt-8 border-t-2 pt-4"
+          style={{ borderColor: ink }}
+          aria-labelledby="privacy-h"
+        >
+          <h2 id="privacy-h" className={label + " font-semibold"} style={{ color: muted }}>
+            Who sees what
+          </h2>
           <p className="mt-2 max-w-[70ch] text-[13px] leading-[1.6]" style={{ color: muted }}>
-            Names, emails and the headcount on this page are yours alone. The public page shows only the title, date,
-            time, location, description and the RSVP form. Guest answers are kept until you delete this event or your
-            account; there is no separate guest request flow.
+            Names, emails and the headcount on this page are yours alone. The public page shows only
+            the title, date, time, location, description and the RSVP form. Guest answers are kept
+            until you delete this event or your account; there is no separate guest request flow.
           </p>
         </section>
       </div>
@@ -323,7 +490,9 @@ export default function Screen() {
         <div
           className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
           style={{ backgroundColor: "rgba(17,17,17,0.64)" }}
-          onMouseDown={(e) => { if (e.target === e.currentTarget) closeDialog(); }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeDialog();
+          }}
         >
           <div
             role="dialog"
@@ -333,21 +502,39 @@ export default function Screen() {
             className="rsvp-panel w-full max-w-[460px] border-2 bg-white p-6"
             style={{ borderColor: ink, borderRadius: brand.radius }}
           >
-            <h2 id="del-title" className="text-[20px] font-bold tracking-[-0.02em]" style={{ fontFamily: brand.fontHeading }}>
+            <h2
+              id="del-title"
+              className="text-[20px] font-bold tracking-[-0.02em]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               Delete this event?
             </h2>
             <p id="del-body" className="mt-3 text-[14px] leading-[1.6]" style={{ color: muted }}>
               <span style={{ color: ink, fontWeight: 600 }}>{EVENT.title}</span> and all{" "}
-              <span style={{ fontVariantNumeric: "tabular-nums" }}>8</span> RSVPs are removed for good, and the public
-              link stops working. Export the CSV first if you need the guest list.
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>8</span> RSVPs are removed for
+              good, and the public link stops working. Export the CSV first if you need the guest
+              list.
             </p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button ref={cancelRef} variant="outline" onClick={closeDialog}>Keep event</Button>
+              <Button ref={cancelRef} variant="outline" onClick={closeDialog}>
+                Keep event
+              </Button>
               <button
                 type="button"
-                onClick={() => { setConfirming(false); setDeleted(true); }}
-                className={"inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-sm font-semibold text-white " + focusRing}
-                style={{ backgroundColor: accent, borderColor: accent, outlineColor: ink, borderRadius: brand.radius }}
+                onClick={() => {
+                  setConfirming(false);
+                  setDeleted(true);
+                }}
+                className={
+                  "inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-sm font-semibold text-white " +
+                  focusRing
+                }
+                style={{
+                  backgroundColor: accent,
+                  borderColor: accent,
+                  outlineColor: ink,
+                  borderRadius: brand.radius,
+                }}
               >
                 <Trash size={14} aria-hidden="true" /> Delete event and RSVPs
               </button>

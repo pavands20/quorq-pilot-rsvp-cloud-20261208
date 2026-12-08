@@ -7,9 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Input, Textarea, Label, Select } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Users, Home, Calendar, Edit, ArrowLeft, AlertCircle, CheckCircle } = Icons;
 
 const NOW = new Date("2026-12-08T14:20:00Z");
@@ -42,16 +41,47 @@ const SAVED_EVENT = {
 const META = { created: "14 Nov 2026", rsvp_count: 34 };
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 const pad = (n) => (n < 10 ? "0" + n : String(n));
 const zoneOf = (id) => TIMEZONES.find((z) => z.id === id) || TIMEZONES[0];
-const longDate = (d) => DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear();
+const longDate = (d) =>
+  DAYS[d.getUTCDay()] +
+  " " +
+  d.getUTCDate() +
+  " " +
+  MONTHS[d.getUTCMonth()] +
+  " " +
+  d.getUTCFullYear();
 const shortNow = (id) => {
   const d = new Date(NOW.getTime() + zoneOf(id).offset * 3600000);
-  return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()].slice(0, 3) + " " + d.getUTCFullYear() + ", " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+  return (
+    d.getUTCDate() +
+    " " +
+    MONTHS[d.getUTCMonth()].slice(0, 3) +
+    " " +
+    d.getUTCFullYear() +
+    ", " +
+    pad(d.getUTCHours()) +
+    ":" +
+    pad(d.getUTCMinutes())
+  );
 };
-const startMs = (date, time, id) => Date.parse(date + "T" + time + ":00Z") - zoneOf(id).offset * 3600000;
+const startMs = (date, time, id) =>
+  Date.parse(date + "T" + time + ":00Z") - zoneOf(id).offset * 3600000;
 
 const FIELD_LABELS = {
   title: "Title",
@@ -68,20 +98,35 @@ function validate(v) {
   const e = {};
   const t = v.title.trim();
   if (!t) e.title = "Give the event a title. Guests see this first.";
-  else if (v.title.length > 120) e.title = "Title is " + v.title.length + " characters. Keep it to 120 or fewer.";
-  if (v.description.length > 2000) e.description = "Description is " + v.description.length + " characters. Keep it to 2000 or fewer.";
+  else if (v.title.length > 120)
+    e.title = "Title is " + v.title.length + " characters. Keep it to 120 or fewer.";
+  if (v.description.length > 2000)
+    e.description =
+      "Description is " + v.description.length + " characters. Keep it to 2000 or fewer.";
   const loc = v.location.trim();
   if (!loc) e.location = "Add a location so guests know where to go.";
-  else if (v.location.length > 200) e.location = "Location is " + v.location.length + " characters. Keep it to 200 or fewer.";
+  else if (v.location.length > 200)
+    e.location = "Location is " + v.location.length + " characters. Keep it to 200 or fewer.";
   if (!v.start_date) e.start_date = "Choose the date the event starts.";
   if (!v.start_time) e.start_time = "Choose the start time.";
   if (!v.timezone) e.timezone = "Choose the timezone these times are read in.";
-  if (v.start_date && v.start_time && v.timezone && startMs(v.start_date, v.start_time, v.timezone) <= NOW.getTime()) {
-    e.start_at = "The start time must be in the future. It is now " + shortNow(v.timezone) + " in " + v.timezone + ".";
+  if (
+    v.start_date &&
+    v.start_time &&
+    v.timezone &&
+    startMs(v.start_date, v.start_time, v.timezone) <= NOW.getTime()
+  ) {
+    e.start_at =
+      "The start time must be in the future. It is now " +
+      shortNow(v.timezone) +
+      " in " +
+      v.timezone +
+      ".";
   }
   if (v.capacity.trim()) {
     const n = Number(v.capacity);
-    if (!/^\d+$/.test(v.capacity.trim()) || n < 1 || n > 1000) e.capacity = "Capacity must be a whole number from 1 to 1000.";
+    if (!/^\d+$/.test(v.capacity.trim()) || n < 1 || n > 1000)
+      e.capacity = "Capacity must be a whole number from 1 to 1000.";
   }
   return e;
 }
@@ -97,7 +142,10 @@ const Field = ({ id, label, hint, error, count, limit, children }) => (
       {typeof count === "number" ? (
         <span
           className="text-[11px]"
-          style={{ fontVariantNumeric: "tabular-nums", color: count > limit ? brand.accentColor : brand.neutralColor }}
+          style={{
+            fontVariantNumeric: "tabular-nums",
+            color: count > limit ? brand.accentColor : brand.neutralColor,
+          }}
         >
           {count}/{limit}
         </span>
@@ -110,7 +158,11 @@ const Field = ({ id, label, hint, error, count, limit, children }) => (
     ) : null}
     <div className="mt-2">{children}</div>
     {error ? (
-      <p id={id + "-error"} className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold leading-snug" style={{ color: brand.accentColor }}>
+      <p
+        id={id + "-error"}
+        className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold leading-snug"
+        style={{ color: brand.accentColor }}
+      >
         <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>{error}</span>
       </p>
@@ -190,15 +242,26 @@ export default function Screen() {
   const inputClass =
     "h-11 w-full border-2 bg-white px-3 text-[15px] focus:outline focus:outline-2 focus:outline-offset-2";
 
-  const btnPrimary = "h-11 px-5 text-[14px] font-bold tracking-tight text-white disabled:opacity-40 focus:outline focus:outline-2 focus:outline-offset-2";
-  const btnSecondary = "h-11 border-2 bg-white px-4 text-[14px] font-bold tracking-tight disabled:opacity-35 focus:outline focus:outline-2 focus:outline-offset-2";
+  const btnPrimary =
+    "h-11 px-5 text-[14px] font-bold tracking-tight text-white disabled:opacity-40 focus:outline focus:outline-2 focus:outline-offset-2";
+  const btnSecondary =
+    "h-11 border-2 bg-white px-4 text-[14px] font-bold tracking-tight disabled:opacity-35 focus:outline focus:outline-2 focus:outline-offset-2";
 
   const zone = zoneOf(form.timezone);
   const previewDate =
-    form.start_date && form.start_time ? longDate(new Date(Date.parse(form.start_date + "T00:00:00Z"))) : "Date not set";
+    form.start_date && form.start_time
+      ? longDate(new Date(Date.parse(form.start_date + "T00:00:00Z")))
+      : "Date not set";
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6" style={{ fontFamily: brand.fontBody, color: brand.primaryColor, backgroundColor: brand.backgroundColor }}>
+    <div
+      className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6"
+      style={{
+        fontFamily: brand.fontBody,
+        color: brand.primaryColor,
+        backgroundColor: brand.backgroundColor,
+      }}
+    >
       <style>{`
         @keyframes rsvpIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
         .rsvp-in { animation: rsvpIn 180ms ease-out both; }
@@ -217,7 +280,10 @@ export default function Screen() {
 
       <header className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
-          <h1 className="text-[32px] font-bold leading-none tracking-[-0.02em]" style={{ fontFamily: brand.fontHeading }}>
+          <h1
+            className="text-[32px] font-bold leading-none tracking-[-0.02em]"
+            style={{ fontFamily: brand.fontHeading }}
+          >
             Edit event
           </h1>
           <p className="mt-2 text-[14px]" style={{ color: brand.neutralColor }}>
@@ -228,12 +294,19 @@ export default function Screen() {
           {dirty ? (
             <span
               className="rsvp-in inline-flex h-7 items-center border-2 px-2 text-[11px] font-bold uppercase tracking-[0.14em]"
-              style={{ borderColor: brand.accentColor, color: brand.accentColor, borderRadius: brand.radius }}
+              style={{
+                borderColor: brand.accentColor,
+                color: brand.accentColor,
+                borderRadius: brand.radius,
+              }}
             >
               Unsaved changes
             </span>
           ) : null}
-          <span className="text-[12px]" style={{ color: brand.neutralColor, fontVariantNumeric: "tabular-nums" }}>
+          <span
+            className="text-[12px]"
+            style={{ color: brand.neutralColor, fontVariantNumeric: "tabular-nums" }}
+          >
             Last saved {savedAt}
           </span>
         </div>
@@ -250,13 +323,26 @@ export default function Screen() {
             <div className="mt-4 space-y-6">
               {[0, 1, 2, 3].map((i) => (
                 <div key={i}>
-                  <div className="rsvp-pulse h-3 w-24 animate-pulse" style={{ backgroundColor: "#e4e4e4" }} />
-                  <div className="rsvp-pulse mt-2 h-11 w-full animate-pulse border-2" style={{ borderColor: "#e4e4e4", backgroundColor: "#fafafa", borderRadius: brand.radius }} />
+                  <div
+                    className="rsvp-pulse h-3 w-24 animate-pulse"
+                    style={{ backgroundColor: "#e4e4e4" }}
+                  />
+                  <div
+                    className="rsvp-pulse mt-2 h-11 w-full animate-pulse border-2"
+                    style={{
+                      borderColor: "#e4e4e4",
+                      backgroundColor: "#fafafa",
+                      borderRadius: brand.radius,
+                    }}
+                  />
                 </div>
               ))}
             </div>
           </div>
-          <div className="rsvp-pulse h-52 animate-pulse border-2" style={{ borderColor: "#e4e4e4", borderRadius: brand.radius }} />
+          <div
+            className="rsvp-pulse h-52 animate-pulse border-2"
+            style={{ borderColor: "#e4e4e4", borderRadius: brand.radius }}
+          />
         </div>
       ) : (
         <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_288px]">
@@ -267,12 +353,19 @@ export default function Screen() {
                 role="alert"
                 style={{ borderColor: brand.accentColor, borderRadius: brand.radius }}
               >
-                <p className="flex items-center gap-2 text-[14px] font-bold" style={{ color: brand.accentColor }}>
+                <p
+                  className="flex items-center gap-2 text-[14px] font-bold"
+                  style={{ color: brand.accentColor }}
+                >
                   <AlertCircle size={16} aria-hidden="true" />
-                  {errorKeys.length === 1 ? "One detail needs fixing" : errorKeys.length + " details need fixing"} before this event is saved
+                  {errorKeys.length === 1
+                    ? "One detail needs fixing"
+                    : errorKeys.length + " details need fixing"}{" "}
+                  before this event is saved
                 </p>
                 <p className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
-                  Nothing was sent, so everything you typed is still here. The event keeps the details it had before.
+                  Nothing was sent, so everything you typed is still here. The event keeps the
+                  details it had before.
                 </p>
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {errorKeys.map((k) => (
@@ -281,7 +374,11 @@ export default function Screen() {
                         type="button"
                         onClick={() => focusField(k)}
                         className="h-9 border-2 px-3 text-[12px] font-bold uppercase tracking-[0.12em] focus:outline focus:outline-2 focus:outline-offset-2"
-                        style={{ borderColor: brand.primaryColor, borderRadius: brand.radius, outlineColor: brand.accentColor }}
+                        style={{
+                          borderColor: brand.primaryColor,
+                          borderRadius: brand.radius,
+                          outlineColor: brand.accentColor,
+                        }}
                       >
                         Go to {FIELD_LABELS[k]}
                       </button>
@@ -292,13 +389,18 @@ export default function Screen() {
             ) : null}
 
             {banner === "saved" ? (
-              <div className="rsvp-in mb-6 border-2 p-4" role="status" style={{ borderColor: brand.primaryColor, borderRadius: brand.radius }}>
+              <div
+                className="rsvp-in mb-6 border-2 p-4"
+                role="status"
+                style={{ borderColor: brand.primaryColor, borderRadius: brand.radius }}
+              >
                 <p className="flex items-center gap-2 text-[14px] font-bold">
                   <CheckCircle size={16} aria-hidden="true" />
                   Changes saved
                 </p>
                 <p className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
-                  The public event page and your events list now show the new details. Guests who already answered keep their answer.
+                  The public event page and your events list now show the new details. Guests who
+                  already answered keep their answer.
                 </p>
               </div>
             ) : null}
@@ -308,7 +410,13 @@ export default function Screen() {
             </h2>
             <div className="h-0.5 w-full" style={{ backgroundColor: brand.primaryColor }} />
             <div className="divide-y" style={{ borderColor: "rgba(17,17,17,0.14)" }}>
-              <Field id="title" label="Title" error={errors.title} count={form.title.length} limit={120}>
+              <Field
+                id="title"
+                label="Title"
+                error={errors.title}
+                count={form.title.length}
+                limit={120}
+              >
                 <input
                   id="title"
                   value={form.title}
@@ -338,7 +446,13 @@ export default function Screen() {
                   aria-describedby={errors.description ? "description-error" : undefined}
                 />
               </Field>
-              <Field id="location" label="Location" error={errors.location} count={form.location.length} limit={200}>
+              <Field
+                id="location"
+                label="Location"
+                error={errors.location}
+                count={form.location.length}
+                limit={200}
+              >
                 <Input
                   id="location"
                   value={form.location}
@@ -369,16 +483,29 @@ export default function Screen() {
                     aria-describedby={errors.start_date ? "start_date-error" : undefined}
                   />
                 </Field>
-                <Field id="start_time" label="Start time" error={errors.start_time || errors.start_at}>
+                <Field
+                  id="start_time"
+                  label="Start time"
+                  error={errors.start_time || errors.start_at}
+                >
                   <Input
                     id="start_time"
                     type="time"
                     value={form.start_time}
                     onChange={(e) => set("start_time", e.target.value)}
                     className={inputClass}
-                    style={{ ...inputStyle("start_time"), borderColor: errors.start_time || errors.start_at ? brand.accentColor : brand.primaryColor, fontVariantNumeric: "tabular-nums" }}
+                    style={{
+                      ...inputStyle("start_time"),
+                      borderColor:
+                        errors.start_time || errors.start_at
+                          ? brand.accentColor
+                          : brand.primaryColor,
+                      fontVariantNumeric: "tabular-nums",
+                    }}
                     aria-invalid={errors.start_time || errors.start_at ? "true" : undefined}
-                    aria-describedby={errors.start_time || errors.start_at ? "start_time-error" : undefined}
+                    aria-describedby={
+                      errors.start_time || errors.start_at ? "start_time-error" : undefined
+                    }
                   />
                 </Field>
               </div>
@@ -431,7 +558,16 @@ export default function Screen() {
 
             <div className="mt-6 h-0.5 w-full" style={{ backgroundColor: brand.primaryColor }} />
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button type="submit" disabled={saving} className={btnPrimary} style={{ backgroundColor: brand.primaryColor, borderRadius: brand.radius, outlineColor: brand.accentColor }}>
+              <button
+                type="submit"
+                disabled={saving}
+                className={btnPrimary}
+                style={{
+                  backgroundColor: brand.primaryColor,
+                  borderRadius: brand.radius,
+                  outlineColor: brand.accentColor,
+                }}
+              >
                 {saving ? "Saving changes" : "Save changes"}
               </button>
               <button
@@ -439,7 +575,12 @@ export default function Screen() {
                 onClick={discard}
                 disabled={!dirty || saving}
                 className={btnSecondary}
-                style={{ borderColor: brand.primaryColor, color: brand.primaryColor, borderRadius: brand.radius, outlineColor: brand.accentColor }}
+                style={{
+                  borderColor: brand.primaryColor,
+                  color: brand.primaryColor,
+                  borderRadius: brand.radius,
+                  outlineColor: brand.accentColor,
+                }}
               >
                 Discard changes
               </button>
@@ -458,12 +599,21 @@ export default function Screen() {
           </form>
 
           <aside className="lg:sticky lg:top-6 lg:self-start">
-            <div className="border-2" style={{ borderColor: brand.primaryColor, borderRadius: brand.radius }}>
-              <h2 className={LABEL_CLASS + " border-b-2 px-4 py-3"} style={{ borderColor: brand.primaryColor }}>
+            <div
+              className="border-2"
+              style={{ borderColor: brand.primaryColor, borderRadius: brand.radius }}
+            >
+              <h2
+                className={LABEL_CLASS + " border-b-2 px-4 py-3"}
+                style={{ borderColor: brand.primaryColor }}
+              >
                 What guests will see
               </h2>
               <div className="space-y-4 px-4 py-4">
-                <p className="text-[17px] font-bold leading-snug tracking-[-0.01em]" style={{ fontFamily: brand.fontHeading }}>
+                <p
+                  className="text-[17px] font-bold leading-snug tracking-[-0.01em]"
+                  style={{ fontFamily: brand.fontHeading }}
+                >
                   {form.title.trim() || "Untitled event"}
                 </p>
                 <div className="flex gap-2 text-[13px]">
@@ -481,18 +631,25 @@ export default function Screen() {
                 <div className="flex gap-2 text-[13px]">
                   <Users size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span style={{ fontVariantNumeric: "tabular-nums" }}>
-                    {form.capacity.trim() && !errors.capacity ? form.capacity.trim() + " places, Yes answers plus extra guests" : "No capacity limit"}
+                    {form.capacity.trim() && !errors.capacity
+                      ? form.capacity.trim() + " places, Yes answers plus extra guests"
+                      : "No capacity limit"}
                   </span>
                 </div>
                 <div className="h-px w-full" style={{ backgroundColor: "rgba(17,17,17,0.14)" }} />
                 <p className="text-[12px] leading-relaxed" style={{ color: brand.neutralColor }}>
-                  Guest names, emails and the headcount stay on your dashboard. The public page never shows them.
+                  Guest names, emails and the headcount stay on your dashboard. The public page
+                  never shows them.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate("public-event")}
                   className="h-11 w-full border-2 text-[13px] font-bold uppercase tracking-[0.12em] focus:outline focus:outline-2 focus:outline-offset-2"
-                  style={{ borderColor: brand.primaryColor, borderRadius: brand.radius, outlineColor: brand.accentColor }}
+                  style={{
+                    borderColor: brand.primaryColor,
+                    borderRadius: brand.radius,
+                    outlineColor: brand.accentColor,
+                  }}
                 >
                   Open the public page
                 </button>
