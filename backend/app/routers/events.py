@@ -505,7 +505,12 @@ def list_rsvps(
     )
 
 
-@router.get("/{event_id}/rsvps.csv")
+@router.get(
+    "/{event_id}/rsvps.csv",
+    responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
+    },
+)
 def download_rsvps_csv(
     event_id: str,
     organiser: Annotated[User, Depends(current_organiser)],

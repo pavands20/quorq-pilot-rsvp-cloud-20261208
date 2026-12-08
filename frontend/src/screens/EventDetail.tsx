@@ -29,6 +29,13 @@ const EVENT = {
   link: "rsvp.cloud/e/7Kq3nV8xTbLm2Wd4",
 };
 
+// The CSV file's own name (AC-055, AC-056): a slug of the event's title.
+const EXPORT_FILENAME =
+  EVENT.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-+|-+$)/g, "") + "-guests.csv";
+
 const COLUMNS = [
   { key: "name", label: "Guest" },
   { key: "email", label: "Email" },
@@ -63,6 +70,7 @@ export default function Screen() {
   const [closed, setClosed] = React.useState(false);
   const [copy, setCopy] = React.useState("idle");
   const [exportState, setExportState] = React.useState("idle");
+  const [exportRows, setExportRows] = React.useState(0);
   const [confirming, setConfirming] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -253,9 +261,38 @@ export default function Screen() {
     }
   };
 
+  // Downloads the guest list as CSV through the generated client (AC-055, AC-056):
+  // every guest's name, email, response, extra guests and answer time, or just the
+  // header row when the event has no RSVPs.
   const runExport = () => {
     setExportState("working");
-    later(() => setExportState("done"), 900);
+    api
+      .GET("/events/{event_id}/rsvps.csv", {
+        params: { path: { event_id: EVENT.id } },
+        parseAs: "text",
+      })
+      .then(({ data, error }) => {
+        if (error || typeof data !== "string") {
+          setExportState("error");
+          return;
+        }
+        const lines = data.split(/\r\n|\n/).filter((line) => line.length > 0);
+        const rows = Math.max(lines.length - 1, 0);
+        const blob = new Blob([data], { type: "text/csv" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = EXPORT_FILENAME;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+        setExportRows(rows);
+        setExportState("done");
+      })
+      .catch(() => {
+        setExportState("error");
+      });
   };
 
   const refresh = () => {
@@ -640,10 +677,20 @@ export default function Screen() {
             />
           </div>
 
-          <p aria-live="polite" className="mt-3 text-[13px] rsvp-fade" style={{ color: ink }}>
+          <p
+            aria-live="polite"
+            className="mt-3 text-[13px] rsvp-fade"
+            style={{ color: exportState === "error" ? accent : ink }}
+          >
             {exportState === "done"
-              ? "ashgrove-fc-end-of-season-dinner-guests.csv downloaded: 8 rows plus a header."
-              : ""}
+              ? EXPORT_FILENAME +
+                " downloaded: " +
+                exportRows +
+                (exportRows === 1 ? " row" : " rows") +
+                " plus a header."
+              : exportState === "error"
+                ? "The guest list could not be exported. Try again."
+                : ""}
           </p>
         </section>
 

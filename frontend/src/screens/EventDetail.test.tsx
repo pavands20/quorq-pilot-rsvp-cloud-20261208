@@ -21,6 +21,19 @@ function mockFetchOnce(status: number, body: unknown) {
   );
 }
 
+function mockCsvOnce(status: number, body: string) {
+  const fetchMock = globalThis.fetch as unknown as {
+    mockImplementationOnce: (fn: () => Promise<Response>) => void;
+  };
+  fetchMock.mockImplementationOnce(
+    async () =>
+      new Response(body, {
+        status,
+        headers: { "Content-Type": "text/csv" },
+      }),
+  );
+}
+
 describe("Event Dashboard", () => {
   it("[AC-019] shows the event's date and start time in its chosen timezone", () => {
     render(
@@ -481,5 +494,93 @@ describe("Event Dashboard", () => {
     );
     expect(screen.getByText("0 of 60")).toBeInTheDocument();
     expect(screen.getByText("0 answers")).toBeInTheDocument();
+  });
+
+  it("[AC-055] downloads a CSV with each guest's name, email, response, extra guests and answer time", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+    mockCsvOnce(
+      200,
+      "name,email,response,extra_guests,answered_at\r\n" +
+        "Marta Kowalczyk,marta.kowalczyk@gmail.com,Yes,2,2026-12-07T12:36:00+00:00\r\n" +
+        "Tomas Beltran,t.beltran@correo.es,No,0,2026-12-04T17:22:00+00:00\r\n",
+    );
+
+    const createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true });
+    // jsdom has no blob: scheme to navigate to; the anchor's own click is exercised,
+    // real navigation is not.
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "ashgrove-fc-end-of-season-dinner-guests.csv downloaded: 2 rows plus a header.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
+  });
+
+  it("[AC-056] downloads a CSV with only the header row when the event has no RSVPs", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+    mockCsvOnce(200, "name,email,response,extra_guests,answered_at\r\n");
+
+    const createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true });
+    // jsdom has no blob: scheme to navigate to; the anchor's own click is exercised,
+    // real navigation is not.
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "ashgrove-fc-end-of-season-dinner-guests.csv downloaded: 0 rows plus a header.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(createObjectURL).toHaveBeenCalled();
+  });
+
+  it("[AC-055] shows an error message when the guest list export fails", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+    mockFetchOnce(404, { detail: "Event not found." });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("The guest list could not be exported. Try again."),
+      ).toBeInTheDocument(),
+    );
   });
 });
