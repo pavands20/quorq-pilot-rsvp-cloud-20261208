@@ -91,11 +91,11 @@ export default function Screen() {
 
     setErrors(next);
     if (next.email) {
-      emailRef.current && emailRef.current.focus();
+      emailRef.current?.focus();
       return;
     }
     if (next.password) {
-      passwordRef.current && passwordRef.current.focus();
+      passwordRef.current?.focus();
       return;
     }
 
@@ -107,7 +107,7 @@ export default function Screen() {
           email: "This email is already registered. Sign in with it instead.",
           duplicate: true,
         });
-        emailRef.current && emailRef.current.focus();
+        emailRef.current?.focus();
       } else {
         setStatus("done");
       }
