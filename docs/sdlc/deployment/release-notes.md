@@ -3,6 +3,17 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 3efc8aab4d27 — 2026-12-08
+
+**Commit:** `3efc8aa`
+
+**Delivered:**
+- US-006: Create an event
+- US-007: Per-event timezone for display and validation
+- US-008: Unique hard-to-guess public link per event
+- US-009: Edit my own event
+- US-010: Delete my own event with confirmation
+
 ## 72e5bad793d6 — 2026-12-08
 
 **Commit:** `72e5bad`
