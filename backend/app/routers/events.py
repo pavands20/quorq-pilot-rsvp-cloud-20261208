@@ -26,6 +26,7 @@ from app.errors import (
     EVENT_CANNOT_REOPEN_STARTED,
     EVENT_CAPACITY_INVALID,
     EVENT_DESCRIPTION_TOO_LONG,
+    EVENT_FULL,
     EVENT_LOCATION_REQUIRED,
     EVENT_LOCATION_TOO_LONG,
     EVENT_NOT_FOUND,
@@ -48,7 +49,7 @@ from app.schemas_events import (
     RsvpCreate,
     RsvpRead,
 )
-from app.schemas_rsvp import PublicRsvpRequest
+from app.schemas_rsvp import GuestListRead, PublicRsvpRequest, RsvpResponseValue
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -226,11 +227,32 @@ def owned_event(db: DbSession, organiser: User, event_id: str) -> Event:
     return event
 
 
+def _normalize_response(value: str) -> str:
+    """`value` as one of the canonical "Yes"/"No"/"Maybe" answers (FR-6, AC-050): the
+    organiser-facing direct-intake route (`RsvpCreate`) accepts any casing (its field is
+    a plain `str`, unlike the public route's case-sensitive `Literal`), so every answer
+    is normalised to the same casing before it is stored or compared, keeping the
+    headcount and capacity checks (which compare against the literal "Yes") and the
+    guest-list filter correct regardless of how the answer was submitted.
+    """
+    canonical = {"yes": "Yes", "no": "No", "maybe": "Maybe"}
+    return canonical.get(value.strip().lower(), value)
+
+
 def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpRequest) -> Rsvp:
     """Records `body` as a guest's answer to `event` (FR-5..FR-7): updates the guest's
     earlier answer in place when the same email answers again (FR-6), zeroes extra
     guests for anything but Yes, and refuses a Yes that would push the headcount past
     capacity, or any answer once RSVPs are closed.
+
+    Capacity enforcement (US-015): a new or updated Yes answer is refused with
+    `EVENT_FULL` once the event's own Yes total plus everyone's extra guests would
+    reach or pass its capacity (AC-042). No/Maybe answers are never refused for
+    capacity (AC-043), an event with no capacity set never refuses a Yes for this
+    reason either (AC-044), and the guest's own prior Yes answer (when `existing` is
+    the same row being updated) is excluded from the headcount it is compared
+    against, so a guest who frees their headcount by changing away from Yes lets a
+    later Yes succeed once space opens (AC-045).
     """
     if _event_started(event):
         raise HTTPException(
@@ -239,12 +261,13 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
     if event.rsvps_closed:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "RSVPs are closed for this event.")
 
+    response_value = _normalize_response(body.response)
     existing = db.scalars(
         select(Rsvp).where(Rsvp.event_id == event.id, Rsvp.email == body.email)
     ).first()
-    extra_guests = body.extra_guests if body.response == "Yes" else 0
+    extra_guests = body.extra_guests if response_value == "Yes" else 0
 
-    if body.response == "Yes" and event.capacity is not None:
+    if response_value == "Yes" and event.capacity is not None:
         others = db.scalars(
             select(Rsvp).where(Rsvp.event_id == event.id, Rsvp.response == "Yes")
         ).all()
@@ -252,12 +275,12 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
             others = [r for r in others if r.id != existing.id]
         headcount = sum(1 + r.extra_guests for r in others) + 1 + extra_guests
         if headcount > event.capacity:
-            raise HTTPException(status.HTTP_409_CONFLICT, "This event is full.")
+            raise HTTPException(EVENT_FULL.status_code, EVENT_FULL.message)
 
     now = datetime.now(UTC)
     if existing is not None:
         existing.name = body.name
-        existing.response = body.response
+        existing.response = response_value
         existing.extra_guests = extra_guests
         existing.answered_at = now
         rsvp = existing
@@ -267,7 +290,7 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
             event_id=event.id,
             name=body.name,
             email=body.email,
-            response=body.response,
+            response=response_value,
             extra_guests=extra_guests,
             answered_at=now,
         )
@@ -466,20 +489,41 @@ def close_event(
     return _event_read(event)
 
 
-@router.get("/{event_id}/rsvps")
+@router.get(
+    "/{event_id}/rsvps",
+    responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
+    },
+)
 def list_rsvps(
     event_id: str,
     organiser: Annotated[User, Depends(current_organiser)],
     db: Annotated[DbSession, Depends(get_db)],
-) -> list[RsvpRead]:
+    response: RsvpResponseValue | None = None,
+) -> GuestListRead:
+    """The owning organiser's guest list (AC-050), refused exactly like a 404 for an
+    event owned by someone else (AC-051), same as every other `owned_event` route
+    here. `response`, when given, narrows `guests` to that answer only; `headcount`
+    always counts over every RSVP the event has, filter or not (AC-050).
+    """
     event = owned_event(db, organiser, event_id)
     rsvps = db.scalars(
         select(Rsvp).where(Rsvp.event_id == event.id).order_by(Rsvp.answered_at)
     ).all()
-    return [_rsvp_read(rsvp) for rsvp in rsvps]
+    guests = [r for r in rsvps if response is None or r.response == response]
+    headcount = sum(r.extra_guests + 1 for r in rsvps if r.response == "Yes")
+    return GuestListRead(
+        guests=[_rsvp_read(r) for r in guests],
+        headcount=headcount,
+    )
 
 
-@router.get("/{event_id}/rsvps.csv")
+@router.get(
+    "/{event_id}/rsvps.csv",
+    responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
+    },
+)
 def download_rsvps_csv(
     event_id: str,
     organiser: Annotated[User, Depends(current_organiser)],

@@ -21,6 +21,19 @@ function mockFetchOnce(status: number, body: unknown) {
   );
 }
 
+function mockCsvOnce(status: number, body: string) {
+  const fetchMock = globalThis.fetch as unknown as {
+    mockImplementationOnce: (fn: () => Promise<Response>) => void;
+  };
+  fetchMock.mockImplementationOnce(
+    async () =>
+      new Response(body, {
+        status,
+        headers: { "Content-Type": "text/csv" },
+      }),
+  );
+}
+
 describe("Event Dashboard", () => {
   it("[AC-019] shows the event's date and start time in its chosen timezone", () => {
     render(
@@ -155,6 +168,7 @@ describe("Event Dashboard", () => {
 
   it("[AC-027] deletes the event and its RSVPs on confirm, and the link no longer resolves", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(200, { detail: "Event deleted." });
 
     render(
@@ -181,6 +195,7 @@ describe("Event Dashboard", () => {
       rsvpsClosed: false,
       linkToken: "7Kq3nV8xTbLm2Wd4",
     });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(200, {
       id: "evt_4821",
       title: "Ashgrove FC end of season dinner",
@@ -217,6 +232,7 @@ describe("Event Dashboard", () => {
       rsvpsClosed: true,
       linkToken: "7Kq3nV8xTbLm2Wd4",
     });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(200, {
       id: "evt_4821",
       title: "Ashgrove FC end of season dinner",
@@ -257,6 +273,7 @@ describe("Event Dashboard", () => {
       rsvpsClosed: true,
       linkToken: "7Kq3nV8xTbLm2Wd4",
     });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(400, {
       detail: "RSVPs cannot be reopened because the start time has already passed.",
     });
@@ -283,6 +300,7 @@ describe("Event Dashboard", () => {
 
   it("[AC-029] surfaces a refusal when the event is owned by another organiser", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(404, { detail: "Event not found." });
 
     render(
@@ -303,5 +321,266 @@ describe("Event Dashboard", () => {
     expect(
       screen.getByRole("heading", { name: "Ashgrove FC end of season dinner" }),
     ).toBeInTheDocument();
+  });
+
+  it("[AC-050] shows each guest's name, email, response, extra guests, answer time and the total headcount", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+        {
+          id: "r2",
+          name: "Tomas Beltran",
+          email: "t.beltran@correo.es",
+          response: "No",
+          extraGuests: 0,
+          answeredAt: "2026-12-04T17:22:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Marta Kowalczyk")).toBeInTheDocument());
+    expect(screen.getByText("marta.kowalczyk@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText("07 Dec, 12:36")).toBeInTheDocument();
+    expect(screen.getByText("Tomas Beltran")).toBeInTheDocument();
+    expect(screen.getByText("t.beltran@correo.es")).toBeInTheDocument();
+    expect(screen.getByText("2 answers")).toBeInTheDocument();
+    expect(screen.getByText("3 of 60")).toBeInTheDocument();
+  });
+
+  it("[AC-053] filters the guest list by response through the filtered endpoint", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+        {
+          id: "r2",
+          name: "Tomas Beltran",
+          email: "t.beltran@correo.es",
+          response: "No",
+          extraGuests: 0,
+          answeredAt: "2026-12-04T17:22:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Tomas Beltran")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+
+    await waitFor(() => expect(screen.queryByText("Tomas Beltran")).not.toBeInTheDocument());
+    expect(screen.getByText("Marta Kowalczyk")).toBeInTheDocument();
+    expect(screen.getByText("1 answers")).toBeInTheDocument();
+
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[][] } };
+    const lastCall = fetchMock.mock.calls.at(-1)?.[0] as Request | string;
+    const lastUrl = typeof lastCall === "string" ? lastCall : lastCall.url;
+    expect(lastUrl).toContain("response=Yes");
+  });
+
+  it("[AC-054] shows all responders again after clearing the filter", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+        {
+          id: "r2",
+          name: "Tomas Beltran",
+          email: "t.beltran@correo.es",
+          response: "No",
+          extraGuests: 0,
+          answeredAt: "2026-12-04T17:22:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Tomas Beltran")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(screen.queryByText("Tomas Beltran")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "All responders" }));
+
+    await waitFor(() => expect(screen.getByText("Tomas Beltran")).toBeInTheDocument());
+    expect(screen.getByText("Marta Kowalczyk")).toBeInTheDocument();
+    expect(screen.getByText("2 answers")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "All responders" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-052] shows an empty state and a headcount of zero when the event has no RSVPs", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "Nobody has answered yet. Share the link above and answers will land here.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("0 of 60")).toBeInTheDocument();
+    expect(screen.getByText("0 answers")).toBeInTheDocument();
+  });
+
+  it("[AC-055] downloads a CSV with each guest's name, email, response, extra guests and answer time", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+    mockCsvOnce(
+      200,
+      "name,email,response,extra_guests,answered_at\r\n" +
+        "Marta Kowalczyk,marta.kowalczyk@gmail.com,Yes,2,2026-12-07T12:36:00+00:00\r\n" +
+        "Tomas Beltran,t.beltran@correo.es,No,0,2026-12-04T17:22:00+00:00\r\n",
+    );
+
+    const createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true });
+    // jsdom has no blob: scheme to navigate to; the anchor's own click is exercised,
+    // real navigation is not.
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "ashgrove-fc-end-of-season-dinner-guests.csv downloaded: 2 rows plus a header.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
+  });
+
+  it("[AC-056] downloads a CSV with only the header row when the event has no RSVPs", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+    mockCsvOnce(200, "name,email,response,extra_guests,answered_at\r\n");
+
+    const createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true });
+    // jsdom has no blob: scheme to navigate to; the anchor's own click is exercised,
+    // real navigation is not.
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "ashgrove-fc-end-of-season-dinner-guests.csv downloaded: 0 rows plus a header.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(createObjectURL).toHaveBeenCalled();
+  });
+
+  it("[AC-055] shows an error message when the guest list export fails", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+    mockFetchOnce(404, { detail: "Event not found." });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("The guest list could not be exported. Try again."),
+      ).toBeInTheDocument(),
+    );
   });
 });

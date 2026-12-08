@@ -622,7 +622,8 @@ def test_tc045_removing_another_organisers_guest_data_is_refused(client: TestCli
 
     check_response = client.get(f"/events/{bob_event['id']}/rsvps", headers=_auth_headers(bob_tok))
     assert check_response.status_code == 200
-    rsvps = check_response.json()
-    dana = next(rsvp for rsvp in rsvps if rsvp.get("email") == "dana@example.com")
+    guest_list = check_response.json()
+    guests = guest_list["guests"]
+    dana = next(rsvp for rsvp in guests if rsvp.get("email") == "dana@example.com")
     assert dana["response"] == "Yes"
     assert dana.get("extraGuests") == 1

@@ -219,6 +219,136 @@ describe("Public Event & RSVP", () => {
     expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
   });
 
+  it("[AC-042] shows 'This event is full' when a Yes answer is refused for capacity, and does not show a confirmation", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Casey Fuller" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "casey@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    mockFetchOnce(409, { detail: "This event is full." });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() => expect(screen.getByText("This event is full.")).toBeInTheDocument());
+    expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-043] accepts a No answer even when the event is at capacity", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Drew Nolan" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "drew@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+
+    mockFetchOnce(201, {
+      id: "r-3",
+      name: "Drew Nolan",
+      email: "drew@example.com",
+      response: "No",
+      extraGuests: 0,
+      answeredAt: "2026-12-08T10:00:00Z",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Answer saved" })).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("This event is full.")).not.toBeInTheDocument();
+  });
+
+  it("[AC-043] accepts a Maybe answer even when the event is at capacity", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Jamie Okafor" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "jamie@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Maybe" }));
+
+    mockFetchOnce(201, {
+      id: "r-4",
+      name: "Jamie Okafor",
+      email: "jamie@example.com",
+      response: "Maybe",
+      extraGuests: 0,
+      answeredAt: "2026-12-08T10:00:00Z",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Answer saved" })).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("This event is full.")).not.toBeInTheDocument();
+  });
+
+  it("[AC-044] a Yes answer is never refused for capacity on an event with no capacity set", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Morgan Clarke" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "morgan@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    mockFetchOnce(201, {
+      id: "r-5",
+      name: "Morgan Clarke",
+      email: "morgan@example.com",
+      response: "Yes",
+      extraGuests: 0,
+      answeredAt: "2026-12-08T10:00:00Z",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Answer saved" })).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("This event is full.")).not.toBeInTheDocument();
+  });
+
+  it("[AC-045] a later Yes succeeds once a guest who changed away from Yes freed space", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Taylor Reid" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "taylor@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    mockFetchOnce(409, { detail: "This event is full." });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+    await waitFor(() => expect(screen.getByText("This event is full.")).toBeInTheDocument());
+
+    mockFetchOnce(201, {
+      id: "r-6",
+      name: "Taylor Reid",
+      email: "taylor@example.com",
+      response: "Yes",
+      extraGuests: 0,
+      answeredAt: "2026-12-08T10:05:00Z",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Answer saved" })).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Thanks Taylor. The organiser has your answer.")).toBeInTheDocument();
+  });
+
   it("[AC-046] shows 'RSVPs are closed' and hides the RSVP form when the organiser has closed RSVPs", async () => {
     mockFetchOnce(200, { ...EVENT, rsvpOpen: false });
     renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
@@ -237,5 +367,38 @@ describe("Public Event & RSVP", () => {
     await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
     expect(screen.queryByText("RSVPs are closed")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send my answer" })).toBeInTheDocument();
+  });
+
+  it("[AC-048] shows 'RSVPs are closed' and no answer form once the event's start time has passed", async () => {
+    mockFetchOnce(200, { ...EVENT, start: "2020-01-16T05:30:00Z", rsvpOpen: false });
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "RSVPs are closed" })).toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send my answer" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-049] refuses a submission because RSVPs are closed once the event's start time has passed", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Morgan Wu" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "morgan.wu@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    mockFetchOnce(403, { detail: "RSVPs are closed because the event has started." });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("RSVPs are closed because the event has started."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
   });
 });

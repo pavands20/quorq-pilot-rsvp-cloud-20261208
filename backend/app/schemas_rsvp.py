@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import EmailStr, Field, field_validator, model_validator
 
 from app.api_model import ApiModel
+from app.schemas_events import RsvpRead
 
 RsvpResponseValue = Literal["Yes", "No", "Maybe"]
 
@@ -50,3 +51,18 @@ class PublicRsvpRequest(ApiModel):
             # AC-039: only a Yes answer is held to the 0-5 range.
             raise ValueError("Extra guests must be between 0 and 5.")
         return self
+
+
+class GuestListRead(ApiModel):
+    """GET /events/{id}/rsvps: the owning organiser's guest list (AC-050).
+
+    `guests` carries each guest's name, email, response, extra guests and answer
+    time (`RsvpRead`, app/schemas_events.py). `headcount` is the Yes answers plus
+    their extra guests, computed over the full guest list regardless of any
+    `response` filter applied to `guests`, so it always answers "how many are
+    coming" (AC-050). Empty `guests` and a `headcount` of 0 are valid (AC-052):
+    an event with no RSVPs yet, not an error.
+    """
+
+    guests: list[RsvpRead] = []
+    headcount: int = 0

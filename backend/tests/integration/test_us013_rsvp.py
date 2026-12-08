@@ -54,9 +54,9 @@ def test_tc136_valid_yes_rsvp_with_extra_guests_is_recorded(auth_client: TestCli
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    rsvps = list_response.json()
-    matching = [r for r in rsvps if r["email"] == "alice.chen@example.com"]
-    assert len(matching) == 1, rsvps
+    guests = list_response.json()["guests"]
+    matching = [r for r in guests if r["email"] == "alice.chen@example.com"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "Yes"
     assert stored["extraGuests"] == 2
@@ -83,7 +83,7 @@ def test_tc138_rsvp_with_empty_name_is_rejected(auth_client: TestClient) -> None
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    emails = {r["email"] for r in list_response.json()}
+    emails = {r["email"] for r in list_response.json()["guests"]}
     assert "carol.ng@example.com" not in emails
 
 
@@ -107,7 +107,7 @@ def test_tc139_rsvp_with_invalid_email_format_is_rejected(auth_client: TestClien
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    names = {r["name"] for r in list_response.json()}
+    names = {r["name"] for r in list_response.json()["guests"]}
     assert "Dana Lee" not in names
 
 
@@ -134,8 +134,9 @@ def test_tc142_extra_guests_ignored_and_zeroed_for_a_no_response(
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    matching = [r for r in list_response.json() if r["name"] == "Grace Kim"]
-    assert len(matching) == 1, list_response.json()
+    guests = list_response.json()["guests"]
+    matching = [r for r in guests if r["name"] == "Grace Kim"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "No"
     assert stored["extraGuests"] == 0
@@ -161,7 +162,7 @@ def test_tc144_yes_rsvp_with_extra_guests_above_5_is_rejected(auth_client: TestC
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    names = {r["name"] for r in list_response.json()}
+    names = {r["name"] for r in list_response.json()["guests"]}
     assert "Ivy Nguyen" not in names
 
 
@@ -185,5 +186,5 @@ def test_tc145_yes_rsvp_with_negative_extra_guests_is_rejected(auth_client: Test
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    names = {r["name"] for r in list_response.json()}
+    names = {r["name"] for r in list_response.json()["guests"]}
     assert "Jack Lin" not in names

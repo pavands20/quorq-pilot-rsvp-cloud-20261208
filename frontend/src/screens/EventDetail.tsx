@@ -29,72 +29,12 @@ const EVENT = {
   link: "rsvp.cloud/e/7Kq3nV8xTbLm2Wd4",
 };
 
-const RSVPS = [
-  {
-    id: "r1",
-    name: "Marta Kowalczyk",
-    email: "marta.kowalczyk@gmail.com",
-    response: "Yes",
-    extra_guests: 2,
-    answered_at: "07 Dec, 12:36",
-  },
-  {
-    id: "r2",
-    name: "Hannah Osei",
-    email: "hannah.osei@leedsmail.co.uk",
-    response: "Yes",
-    extra_guests: 3,
-    answered_at: "07 Dec, 09:14",
-  },
-  {
-    id: "r3",
-    name: "Ciara Donnelly",
-    email: "ciara.donnelly@gmail.com",
-    response: "Maybe",
-    extra_guests: 0,
-    answered_at: "08 Dec, 07:15",
-  },
-  {
-    id: "r4",
-    name: "Declan Ryan",
-    email: "d.ryan@ashgrovefc.org",
-    response: "Yes",
-    extra_guests: 0,
-    answered_at: "05 Dec, 21:03",
-  },
-  {
-    id: "r5",
-    name: "Tomas Beltran",
-    email: "t.beltran@correo.es",
-    response: "No",
-    extra_guests: 0,
-    answered_at: "04 Dec, 17:22",
-  },
-  {
-    id: "r6",
-    name: "Jakub Nowak",
-    email: "jnowak@protonmail.com",
-    response: "Yes",
-    extra_guests: 1,
-    answered_at: "03 Dec, 19:58",
-  },
-  {
-    id: "r7",
-    name: "Priya Nandakumar",
-    email: "priya.n@outlook.com",
-    response: "Maybe",
-    extra_guests: 0,
-    answered_at: "02 Dec, 20:41",
-  },
-  {
-    id: "r8",
-    name: "Owen Fletcher",
-    email: "owen.fletcher@kestrelbuild.co.uk",
-    response: "No",
-    extra_guests: 0,
-    answered_at: "02 Dec, 13:41",
-  },
-];
+// The CSV file's own name (AC-055, AC-056): a slug of the event's title.
+const EXPORT_FILENAME =
+  EVENT.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-+|-+$)/g, "") + "-guests.csv";
 
 const COLUMNS = [
   { key: "name", label: "Guest" },
@@ -104,15 +44,20 @@ const COLUMNS = [
   { key: "answered_at", label: "Answered" },
 ];
 
-const HEADCOUNT = RSVPS.filter((r) => r.response === "Yes").reduce(
-  (n, r) => n + 1 + r.extra_guests,
-  0,
-);
-const COUNTS = {
-  Yes: RSVPS.filter((r) => r.response === "Yes").length,
-  No: RSVPS.filter((r) => r.response === "No").length,
-  Maybe: RSVPS.filter((r) => r.response === "Maybe").length,
-};
+// A guest's answer time (AC-050), read in the event's own timezone, e.g. "07 Dec, 12:36".
+function formatAnsweredAt(isoUtc, timeZone) {
+  const dtf = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const parts = dtf.formatToParts(new Date(isoUtc));
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")} ${get("month")}, ${get("hour")}:${get("minute")}`;
+}
 
 export default function Screen() {
   const navigate = useNavigate();
@@ -125,8 +70,7 @@ export default function Screen() {
   const [closed, setClosed] = React.useState(false);
   const [copy, setCopy] = React.useState("idle");
   const [exportState, setExportState] = React.useState("idle");
-  const [tableState, setTableState] = React.useState("ready");
-  const [syncedAt, setSyncedAt] = React.useState("08 Dec, 09:41");
+  const [exportRows, setExportRows] = React.useState(0);
   const [confirming, setConfirming] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -135,6 +79,13 @@ export default function Screen() {
   const [linkState, setLinkState] = React.useState("loading");
   const [closeState, setCloseState] = React.useState("idle");
   const [closeError, setCloseError] = React.useState(null);
+  const [guests, setGuests] = React.useState([]);
+  const [headcount, setHeadcount] = React.useState(0);
+  const [guestsState, setGuestsState] = React.useState("loading");
+  const [syncedAt, setSyncedAt] = React.useState(null);
+  const [responseFilter, setResponseFilter] = React.useState(null);
+  const [filteredGuests, setFilteredGuests] = React.useState(null);
+  const [filterState, setFilterState] = React.useState("idle");
 
   React.useEffect(() => {
     let alive = true;
@@ -157,6 +108,64 @@ export default function Screen() {
       alive = false;
     };
   }, []);
+
+  // The owning organiser's guest list, with name, email, response, extra guests,
+  // answer time and total headcount (AC-050), including the empty state when the
+  // event has no RSVPs yet (AC-052).
+  const fetchGuests = React.useCallback(() => {
+    let alive = true;
+    setGuestsState("loading");
+    api
+      .GET("/events/{event_id}/rsvps", { params: { path: { event_id: EVENT.id } } })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error || !data) {
+          setGuestsState("error");
+          return;
+        }
+        setGuests(data.guests ?? []);
+        setHeadcount(data.headcount ?? 0);
+        setGuestsState("ready");
+        setSyncedAt(formatAnsweredAt(new Date().toISOString(), EVENT.timezone));
+      })
+      .catch(() => {
+        if (alive) setGuestsState("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  React.useEffect(() => fetchGuests(), [fetchGuests]);
+
+  // Narrow the guest list to a single response type (AC-053) through the generated
+  // client's own `response` filter. Clearing the filter (AC-054) needs no extra
+  // round trip: the full list already loaded above is shown again.
+  const applyResponseFilter = (value) => {
+    if (value === null) {
+      setResponseFilter(null);
+      setFilteredGuests(null);
+      setFilterState("idle");
+      return;
+    }
+    setResponseFilter(value);
+    setFilterState("loading");
+    api
+      .GET("/events/{event_id}/rsvps", {
+        params: { path: { event_id: EVENT.id }, query: { response: value } },
+      })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setFilterState("error");
+          return;
+        }
+        setFilteredGuests(data.guests ?? []);
+        setFilterState("ready");
+      })
+      .catch(() => {
+        setFilterState("error");
+      });
+  };
 
   const toggleRsvps = () => {
     setCloseState("working");
@@ -252,18 +261,61 @@ export default function Screen() {
     }
   };
 
+  // Downloads the guest list as CSV through the generated client (AC-055, AC-056):
+  // every guest's name, email, response, extra guests and answer time, or just the
+  // header row when the event has no RSVPs.
   const runExport = () => {
     setExportState("working");
-    later(() => setExportState("done"), 900);
+    api
+      .GET("/events/{event_id}/rsvps.csv", {
+        params: { path: { event_id: EVENT.id } },
+        parseAs: "text",
+      })
+      .then(({ data, error }) => {
+        if (error || typeof data !== "string") {
+          setExportState("error");
+          return;
+        }
+        const lines = data.split(/\r\n|\n/).filter((line) => line.length > 0);
+        const rows = Math.max(lines.length - 1, 0);
+        const blob = new Blob([data], { type: "text/csv" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = EXPORT_FILENAME;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+        setExportRows(rows);
+        setExportState("done");
+      })
+      .catch(() => {
+        setExportState("error");
+      });
   };
 
   const refresh = () => {
-    setTableState("loading");
-    later(() => {
-      setTableState("ready");
-      setSyncedAt("08 Dec, 10:02");
-    }, 800);
+    fetchGuests();
   };
+
+  const counts = {
+    Yes: guests.filter((g) => g.response === "Yes").length,
+    No: guests.filter((g) => g.response === "No").length,
+    Maybe: guests.filter((g) => g.response === "Maybe").length,
+  };
+  const yesExtraGuests = guests
+    .filter((g) => g.response === "Yes")
+    .reduce((n, g) => n + (g.extraGuests ?? 0), 0);
+  const visibleGuests = responseFilter ? (filteredGuests ?? []) : guests;
+  const rows = visibleGuests.map((g) => ({
+    id: g.id,
+    name: g.name,
+    email: g.email,
+    response: g.response,
+    extra_guests: g.extraGuests ?? 0,
+    answered_at: formatAnsweredAt(g.answeredAt, EVENT.timezone),
+  }));
 
   const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
   const ringStyle = { outlineColor: accent };
@@ -498,18 +550,22 @@ export default function Screen() {
             <div className="bg-white p-4 sm:p-5" style={{ fontVariantNumeric: "tabular-nums" }}>
               <Stat
                 label="Headcount"
-                value={HEADCOUNT + " of " + EVENT.capacity}
+                value={headcount + " of " + EVENT.capacity}
                 hint="Yes answers plus their extra guests"
               />
             </div>
             <div className="bg-white p-4 sm:p-5" style={{ fontVariantNumeric: "tabular-nums" }}>
-              <Stat label="Yes" value={String(COUNTS.Yes)} hint="6 extra guests named" />
+              <Stat
+                label="Yes"
+                value={String(counts.Yes)}
+                hint={yesExtraGuests + " extra guests named"}
+              />
             </div>
             <div className="bg-white p-4 sm:p-5" style={{ fontVariantNumeric: "tabular-nums" }}>
-              <Stat label="Maybe" value={String(COUNTS.Maybe)} hint="Not counted in headcount" />
+              <Stat label="Maybe" value={String(counts.Maybe)} hint="Not counted in headcount" />
             </div>
             <div className="bg-white p-4 sm:p-5" style={{ fontVariantNumeric: "tabular-nums" }}>
-              <Stat label="No" value={String(COUNTS.No)} hint="Sent apologies" />
+              <Stat label="No" value={String(counts.No)} hint="Sent apologies" />
             </div>
           </div>
         </section>
@@ -526,8 +582,10 @@ export default function Screen() {
                 Guest list
               </h2>
               <p className="mt-1 text-[13px]" style={{ color: muted }}>
-                <span style={{ fontVariantNumeric: "tabular-nums" }}>{RSVPS.length} answers</span>.
-                Search a name or email, or filter by response.
+                <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {visibleGuests.length} answers
+                </span>
+                . Search a name or email, or filter by response.
               </p>
             </div>
             <Button onClick={runExport} disabled={exportState === "working"}>
@@ -541,7 +599,11 @@ export default function Screen() {
             style={{ borderColor: ink }}
           >
             <p className="text-[12px]" style={{ color: muted, fontVariantNumeric: "tabular-nums" }}>
-              {tableState === "loading" ? "Refreshing answers" : "Counts as of " + syncedAt}
+              {guestsState === "loading"
+                ? "Refreshing answers"
+                : syncedAt
+                  ? "Counts as of " + syncedAt
+                  : ""}
             </p>
             <button
               type="button"
@@ -556,22 +618,79 @@ export default function Screen() {
             </button>
           </div>
 
+          <div
+            role="group"
+            aria-label="Filter by response"
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            {["Yes", "No", "Maybe"].map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => applyResponseFilter(value)}
+                aria-pressed={responseFilter === value}
+                className={
+                  "inline-flex min-h-[36px] items-center gap-2 border-2 px-3 text-[13px] font-semibold " +
+                  focusRing
+                }
+                style={{
+                  borderColor: ink,
+                  backgroundColor: responseFilter === value ? ink : "#ffffff",
+                  color: responseFilter === value ? "#ffffff" : ink,
+                  outlineColor: accent,
+                  borderRadius: brand.radius,
+                }}
+              >
+                {value}
+              </button>
+            ))}
+            {responseFilter ? (
+              <button
+                type="button"
+                onClick={() => applyResponseFilter(null)}
+                className={
+                  "inline-flex min-h-[36px] items-center gap-2 text-[13px] font-semibold underline " +
+                  focusRing
+                }
+                style={ringStyle}
+              >
+                All responders
+              </button>
+            ) : null}
+            {filterState === "error" ? (
+              <p aria-live="polite" className="text-[13px]" style={{ color: accent }}>
+                The filtered guest list could not be loaded. Try again.
+              </p>
+            ) : null}
+          </div>
+
           <div className="mt-2">
             <DataTable
               columns={COLUMNS}
-              rows={RSVPS}
+              rows={rows}
               searchKeys={["name", "email"]}
-              filterKey="response"
               pageSize={8}
-              state={tableState}
+              state={
+                responseFilter ? (filterState === "loading" ? "loading" : guestsState) : guestsState
+              }
               emptyText="Nobody has answered yet. Share the link above and answers will land here."
             />
           </div>
 
-          <p aria-live="polite" className="mt-3 text-[13px] rsvp-fade" style={{ color: ink }}>
+          <p
+            aria-live="polite"
+            className="mt-3 text-[13px] rsvp-fade"
+            style={{ color: exportState === "error" ? accent : ink }}
+          >
             {exportState === "done"
-              ? "ashgrove-fc-end-of-season-dinner-guests.csv downloaded: 8 rows plus a header."
-              : ""}
+              ? EXPORT_FILENAME +
+                " downloaded: " +
+                exportRows +
+                (exportRows === 1 ? " row" : " rows") +
+                " plus a header."
+              : exportState === "error"
+                ? "The guest list could not be exported. Try again."
+                : ""}
           </p>
         </section>
 

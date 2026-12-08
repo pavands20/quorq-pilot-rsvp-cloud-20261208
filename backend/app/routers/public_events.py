@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
 from app.errors import (
+    EVENT_FULL,
     EVENT_NOT_FOUND,
     EVENT_RSVP_CLOSED_STARTED,
     RSVP_EXTRA_GUESTS_RANGE,
@@ -23,7 +24,7 @@ from app.errors import (
     RSVP_NAME_REQUIRED,
 )
 from app.models import Event
-from app.routers.events import _rsvp_read, record_rsvp
+from app.routers.events import _event_started, _rsvp_read, record_rsvp
 from app.schemas_events import PublicEventRead, RsvpRead
 from app.schemas_rsvp import PublicRsvpRequest
 
@@ -51,7 +52,7 @@ def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)])
         timezone=event.timezone,
         location=event.location,
         description=event.description,
-        rsvp_open=not event.rsvps_closed,
+        rsvp_open=not event.rsvps_closed and not _event_started(event),
     )
 
 
@@ -69,6 +70,7 @@ def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)])
                 f"{RSVP_EXTRA_GUESTS_RANGE.message}"
             ),
         },
+        EVENT_FULL.status_code: {"description": EVENT_FULL.message},
     },
 )
 def submit_public_rsvp(

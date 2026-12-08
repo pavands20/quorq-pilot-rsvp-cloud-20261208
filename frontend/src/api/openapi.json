@@ -524,6 +524,7 @@
           "Events"
         ],
         "summary": "List Rsvps",
+        "description": "The owning organiser's guest list (AC-050), refused exactly like a 404 for an\nevent owned by someone else (AC-051), same as every other `owned_event` route\nhere. `response`, when given, narrows `guests` to that answer only; `headcount`\nalways counts over every RSVP the event has, filter or not (AC-050).",
         "operationId": "list_rsvps_events__event_id__rsvps_get",
         "security": [
           {
@@ -539,6 +540,27 @@
               "type": "string",
               "title": "Event Id"
             }
+          },
+          {
+            "name": "response",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Yes",
+                    "No",
+                    "Maybe"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Response"
+            }
           }
         ],
         "responses": {
@@ -547,14 +569,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RsvpRead"
-                  },
-                  "title": "Response List Rsvps Events  Event Id  Rsvps Get"
+                  "$ref": "#/components/schemas/GuestListRead"
                 }
               }
             }
+          },
+          "404": {
+            "description": "Event not found."
           },
           "422": {
             "description": "Validation Error",
@@ -654,6 +675,9 @@
                 "schema": {}
               }
             }
+          },
+          "404": {
+            "description": "Event not found."
           },
           "422": {
             "description": "Validation Error",
@@ -760,6 +784,9 @@
           },
           "422": {
             "description": "Name is required. / A valid email is required. / Extra guests must be between 0 and 5."
+          },
+          "409": {
+            "description": "This event is full."
           }
         }
       }
@@ -1076,6 +1103,26 @@
         "title": "EventUpdate",
         "description": "PUT /events/{id} body. Every field is optional: only the fields present are\nchanged, everything else keeps its prior value."
       },
+      "GuestListRead": {
+        "properties": {
+          "guests": {
+            "items": {
+              "$ref": "#/components/schemas/RsvpRead"
+            },
+            "type": "array",
+            "title": "Guests",
+            "default": []
+          },
+          "headcount": {
+            "type": "integer",
+            "title": "Headcount",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "GuestListRead",
+        "description": "GET /events/{id}/rsvps: the owning organiser's guest list (AC-050).\n\n`guests` carries each guest's name, email, response, extra guests and answer\ntime (`RsvpRead`, app/schemas_events.py). `headcount` is the Yes answers plus\ntheir extra guests, computed over the full guest list regardless of any\n`response` filter applied to `guests`, so it always answers \"how many are\ncoming\" (AC-050). Empty `guests` and a `headcount` of 0 are valid (AC-052):\nan event with no RSVPs yet, not an error."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1157,6 +1204,17 @@
           "timezone": {
             "type": "string",
             "title": "Timezone"
+          },
+          "linkToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linktoken"
           },
           "yesCount": {
             "type": "integer",

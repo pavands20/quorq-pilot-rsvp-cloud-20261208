@@ -226,4 +226,5 @@ def test_tc107_guest_rsvp_is_refused_once_the_event_has_started_in_its_own_timez
 
     rsvps = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps.status_code == 200, rsvps.text
-    assert not any(r["email"] == "liam@example.com" for r in rsvps.json())
+    guests = rsvps.json()["guests"]
+    assert not any(guest["email"] == "liam@example.com" for guest in guests)
