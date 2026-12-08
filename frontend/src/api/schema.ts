@@ -115,7 +115,13 @@ export interface paths {
         };
         /**
          * List Events
-         * @description The signed-in organiser's own events, upcoming first then past (AC-011).
+         * @description The signed-in organiser's own events, upcoming first then past, each with
+         *     Yes/No/Maybe counts (AC-030, AC-031), or the empty list when the organiser owns
+         *     none (AC-032).
+         *
+         *     Upcoming events (start time not yet reached) are sorted soonest first; past events
+         *     follow, most recently started first, so the whole list reads as "what is coming up,
+         *     then what has already happened".
          */
         get: operations["list_events_events_get"];
         put?: never;
@@ -404,6 +410,42 @@ export interface components {
             id: string;
             /** Email */
             email: string;
+        };
+        /**
+         * MyEventRead
+         * @description GET /events: one of the signed-in organiser's own events, as the events list
+         *     shows it (AC-030). Lists upcoming events first and past events after them
+         *     (AC-031), and is the empty list when the organiser owns no events (AC-032).
+         *     Carries only what the list needs: date, title and the Yes/No/Maybe counts: no
+         *     description, capacity or link token, which the single-event view already covers.
+         */
+        MyEventRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Yescount
+             * @default 0
+             */
+            yesCount: number;
+            /**
+             * Nocount
+             * @default 0
+             */
+            noCount: number;
+            /**
+             * Maybecount
+             * @default 0
+             */
+            maybeCount: number;
         };
         /**
          * PublicEventRead
@@ -751,7 +793,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EventRead"][];
+                    "application/json": components["schemas"]["MyEventRead"][];
                 };
             };
         };

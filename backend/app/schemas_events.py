@@ -91,6 +91,28 @@ class EventRead(ApiModel):
         return self
 
 
+class MyEventRead(ApiModel):
+    """GET /events: one of the signed-in organiser's own events, as the events list
+    shows it (AC-030). Lists upcoming events first and past events after them
+    (AC-031), and is the empty list when the organiser owns no events (AC-032).
+    Carries only what the list needs: date, title and the Yes/No/Maybe counts: no
+    description, capacity or link token, which the single-event view already covers.
+    """
+
+    id: str
+    title: str
+    start: datetime
+    timezone: str
+    yes_count: int = 0
+    no_count: int = 0
+    maybe_count: int = 0
+
+    @model_validator(mode="after")
+    def _localize_start(self) -> "MyEventRead":
+        self.start = _as_local(self.start, self.timezone)
+        return self
+
+
 class DeleteEventResponse(ApiModel):
     """What DELETE /events/{id} returns once the event and its RSVPs are gone (AC-027)."""
 
