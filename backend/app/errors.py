@@ -26,3 +26,8 @@ INVALID_EMAIL = ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "A valid email is
 PASSWORD_TOO_SHORT = ApiError(
     status.HTTP_422_UNPROCESSABLE_ENTITY, "Password must be at least 8 characters."
 )
+
+# POST /auth/sign-in (AC-006): email and password do not match a registered account.
+# One generic message for both a wrong password and an unregistered email, so the
+# response never reveals whether the email exists.
+INVALID_CREDENTIALS = ApiError(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password.")

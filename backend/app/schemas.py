@@ -49,3 +49,20 @@ class SignUpResponse(ApiModel):
     id: str
     email: str
     token: str
+
+
+class SignInRequest(ApiModel):
+    """POST /auth/sign-in. Not validated beyond presence: a format or existence check here
+    would let a client tell an unregistered email apart from a wrong password (AC-006).
+    """
+
+    email: str
+    password: str
+
+
+class SignInResponse(ApiModel):
+    """What a successful sign-in returns: the organiser, with a session started (AC-005)."""
+
+    id: str
+    email: str
+    token: str

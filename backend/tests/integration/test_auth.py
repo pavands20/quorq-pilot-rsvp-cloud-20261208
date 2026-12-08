@@ -133,3 +133,70 @@ def test_tc014_sign_up_refused_when_email_format_is_invalid(client: TestClient) 
     message = str(signup_response.json()).lower()
     assert "valid" in message
     assert "email" in message
+
+
+# US-002.3: Sign-in integration tests (TC-001, TC-003, TC-004)
+
+
+def test_tc001_sign_in_with_correct_credentials_starts_session(client: TestClient) -> None:
+    email = "alice@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert signup_response.status_code in (200, 201)
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": pw})
+
+    assert signin_response.status_code == 200
+    tok = signin_response.json()["token"]
+    assert tok
+
+    events_response = client.get("/events", headers={"Authorization": f"Bearer {tok}"})
+
+    assert events_response.status_code == 200
+    body = events_response.json()
+    assert isinstance(body, list)
+
+
+def test_tc003_sign_in_with_wrong_password_is_refused(client: TestClient) -> None:
+    email = "alice@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+    wrong_pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert signup_response.status_code in (200, 201)
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": wrong_pw})
+
+    assert signin_response.status_code == 401
+    message = str(signin_response.json()).lower()
+    assert "credential" in message
+    assert "incorrect" in message
+
+    events_response = client.get("/events")
+
+    assert events_response.status_code == 401
+
+
+def test_tc004_sign_in_with_unregistered_email_gives_same_generic_error(
+    client: TestClient,
+) -> None:
+    email = "alice@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+    wrong_pw = secrets.token_urlsafe(16)[:9]
+    unknown_email = "unknown@example.com"
+    unknown_pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert signup_response.status_code in (200, 201)
+
+    wrong_password_response = client.post(
+        "/auth/sign-in", json={"email": email, "password": wrong_pw}
+    )
+    unknown_email_response = client.post(
+        "/auth/sign-in", json={"email": unknown_email, "password": unknown_pw}
+    )
+
+    assert wrong_password_response.status_code == 401
+    assert unknown_email_response.status_code == wrong_password_response.status_code
+    assert unknown_email_response.json() == wrong_password_response.json()
