@@ -75,6 +75,9 @@ export default function Screen() {
   const [headcount, setHeadcount] = React.useState(0);
   const [guestsState, setGuestsState] = React.useState("loading");
   const [syncedAt, setSyncedAt] = React.useState(null);
+  const [responseFilter, setResponseFilter] = React.useState(null);
+  const [filteredGuests, setFilteredGuests] = React.useState(null);
+  const [filterState, setFilterState] = React.useState("idle");
 
   React.useEffect(() => {
     let alive = true;
@@ -126,6 +129,35 @@ export default function Screen() {
   }, []);
 
   React.useEffect(() => fetchGuests(), [fetchGuests]);
+
+  // Narrow the guest list to a single response type (AC-053) through the generated
+  // client's own `response` filter. Clearing the filter (AC-054) needs no extra
+  // round trip: the full list already loaded above is shown again.
+  const applyResponseFilter = (value) => {
+    if (value === null) {
+      setResponseFilter(null);
+      setFilteredGuests(null);
+      setFilterState("idle");
+      return;
+    }
+    setResponseFilter(value);
+    setFilterState("loading");
+    api
+      .GET("/events/{event_id}/rsvps", {
+        params: { path: { event_id: EVENT.id }, query: { response: value } },
+      })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setFilterState("error");
+          return;
+        }
+        setFilteredGuests(data.guests ?? []);
+        setFilterState("ready");
+      })
+      .catch(() => {
+        setFilterState("error");
+      });
+  };
 
   const toggleRsvps = () => {
     setCloseState("working");
@@ -238,7 +270,8 @@ export default function Screen() {
   const yesExtraGuests = guests
     .filter((g) => g.response === "Yes")
     .reduce((n, g) => n + (g.extraGuests ?? 0), 0);
-  const rows = guests.map((g) => ({
+  const visibleGuests = responseFilter ? (filteredGuests ?? []) : guests;
+  const rows = visibleGuests.map((g) => ({
     id: g.id,
     name: g.name,
     email: g.email,
@@ -512,8 +545,10 @@ export default function Screen() {
                 Guest list
               </h2>
               <p className="mt-1 text-[13px]" style={{ color: muted }}>
-                <span style={{ fontVariantNumeric: "tabular-nums" }}>{guests.length} answers</span>.
-                Search a name or email, or filter by response.
+                <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {visibleGuests.length} answers
+                </span>
+                . Search a name or email, or filter by response.
               </p>
             </div>
             <Button onClick={runExport} disabled={exportState === "working"}>
@@ -546,14 +581,61 @@ export default function Screen() {
             </button>
           </div>
 
+          <div
+            role="group"
+            aria-label="Filter by response"
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            {["Yes", "No", "Maybe"].map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => applyResponseFilter(value)}
+                aria-pressed={responseFilter === value}
+                className={
+                  "inline-flex min-h-[36px] items-center gap-2 border-2 px-3 text-[13px] font-semibold " +
+                  focusRing
+                }
+                style={{
+                  borderColor: ink,
+                  backgroundColor: responseFilter === value ? ink : "#ffffff",
+                  color: responseFilter === value ? "#ffffff" : ink,
+                  outlineColor: accent,
+                  borderRadius: brand.radius,
+                }}
+              >
+                {value}
+              </button>
+            ))}
+            {responseFilter ? (
+              <button
+                type="button"
+                onClick={() => applyResponseFilter(null)}
+                className={
+                  "inline-flex min-h-[36px] items-center gap-2 text-[13px] font-semibold underline " +
+                  focusRing
+                }
+                style={ringStyle}
+              >
+                All responders
+              </button>
+            ) : null}
+            {filterState === "error" ? (
+              <p aria-live="polite" className="text-[13px]" style={{ color: accent }}>
+                The filtered guest list could not be loaded. Try again.
+              </p>
+            ) : null}
+          </div>
+
           <div className="mt-2">
             <DataTable
               columns={COLUMNS}
               rows={rows}
               searchKeys={["name", "email"]}
-              filterKey="response"
               pageSize={8}
-              state={guestsState}
+              state={
+                responseFilter ? (filterState === "loading" ? "loading" : guestsState) : guestsState
+              }
               emptyText="Nobody has answered yet. Share the link above and answers will land here."
             />
           </div>
