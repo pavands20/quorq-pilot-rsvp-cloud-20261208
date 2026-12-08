@@ -52,7 +52,6 @@ export default function Screen() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [signedIn, setSignedIn] = React.useState(false);
-  const [showRecoveryNote, setShowRecoveryNote] = React.useState(false);
   const rule = `2px solid ${brand.primaryColor}`;
   const field = { border: rule, borderRadius: brand.radius, height: 44 };
 
@@ -123,23 +122,12 @@ export default function Screen() {
                 />
               </div>
               <div className="space-y-2">
-                <div className="flex justify-between">
-                  <label
-                    htmlFor="corp-password"
-                    className="block text-[11px] font-bold uppercase tracking-[0.16em]"
-                  >
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    aria-expanded={showRecoveryNote}
-                    aria-controls="no-recovery-note"
-                    onClick={() => setShowRecoveryNote((v) => !v)}
-                    className="text-[11px] font-bold uppercase tracking-[0.16em] underline focus-visible:outline-none focus-visible:ring-2"
-                  >
-                    Forgot it?
-                  </button>
-                </div>
+                <label
+                  htmlFor="corp-password"
+                  className="block text-[11px] font-bold uppercase tracking-[0.16em]"
+                >
+                  Password
+                </label>
                 <input
                   id="corp-password"
                   type="password"
@@ -149,19 +137,18 @@ export default function Screen() {
                   className="w-full bg-white px-3 text-sm outline-none focus:ring-2"
                   style={field}
                 />
-                {showRecoveryNote ? (
-                  <p
-                    id="no-recovery-note"
-                    className="px-3 py-2 text-xs"
-                    style={{
-                      border: `1px solid ${mix(brand.primaryColor, 18)}`,
-                      color: brand.neutralColor,
-                    }}
-                  >
-                    This version sends no email, so a forgotten password cannot be reset or
-                    recovered. The only way back in is the password you chose at sign-up.
-                  </p>
-                ) : null}
+                <p
+                  id="no-recovery-note"
+                  className="px-3 py-2 text-xs"
+                  style={{
+                    border: `1px solid ${mix(brand.primaryColor, 18)}`,
+                    color: brand.neutralColor,
+                  }}
+                >
+                  There is no password recovery. This version sends no email, so a forgotten
+                  password cannot be reset or recovered. The only way back in is the original
+                  password you chose at sign-up.
+                </p>
               </div>
               <button
                 type="submit"
