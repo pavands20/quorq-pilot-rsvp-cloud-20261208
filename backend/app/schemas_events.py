@@ -103,6 +103,7 @@ class MyEventRead(ApiModel):
     title: str
     start: datetime
     timezone: str
+    link_token: str | None = None
     yes_count: int = 0
     no_count: int = 0
     maybe_count: int = 0

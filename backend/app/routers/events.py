@@ -237,7 +237,7 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
             EVENT_RSVP_CLOSED_STARTED.status_code, EVENT_RSVP_CLOSED_STARTED.message
         )
     if event.rsvps_closed:
-        raise HTTPException(status.HTTP_410_GONE, "RSVPs are closed for this event.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "RSVPs are closed for this event.")
 
     existing = db.scalars(
         select(Rsvp).where(Rsvp.event_id == event.id, Rsvp.email == body.email)
@@ -311,6 +311,7 @@ def list_events(
             title=event.title,
             start=event.start_at,
             timezone=event.timezone,
+            link_token=event.link_token,
             yes_count=counts.get(event.id, {}).get("Yes", 0),
             no_count=counts.get(event.id, {}).get("No", 0),
             maybe_count=counts.get(event.id, {}).get("Maybe", 0),
