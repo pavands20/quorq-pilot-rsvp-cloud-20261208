@@ -211,4 +211,135 @@ describe("Event Form", () => {
     expect(screen.getByText("Title is required.")).toBeInTheDocument();
     expect(screen.getByLabelText("Title")).toHaveValue("Winter social");
   });
+
+  describe("editing an owned event", () => {
+    it("[AC-023] loads the owned event's fields and saves a change through the generated client", async () => {
+      mockFetchOnce(200, {
+        id: "evt_1",
+        title: "Winter social",
+        description: "Bring a plate",
+        location: "The Boathouse, Bristol",
+        start: "2030-06-01T18:30:00Z",
+        timezone: "UTC",
+        capacity: 40,
+        rsvpsClosed: false,
+        linkToken: "hard-to-guess-token",
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/event-form?id=evt_1"]}>
+          <Screen />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByLabelText("Title")).toHaveValue("Winter social");
+      expect(screen.getByLabelText("Location")).toHaveValue("The Boathouse, Bristol");
+      expect(screen.getByRole("heading", { name: "Edit event" })).toBeInTheDocument();
+
+      mockFetchOnce(200, {
+        id: "evt_1",
+        title: "Winter social, updated",
+        description: "Bring a plate",
+        location: "The Boathouse, Bristol",
+        start: "2030-06-01T18:30:00Z",
+        timezone: "UTC",
+        capacity: 40,
+        rsvpsClosed: false,
+        linkToken: "hard-to-guess-token",
+      });
+
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText("Title"), ", updated");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
+      expect(screen.getByText("Changes saved")).toBeInTheDocument();
+
+      const fetchMock = globalThis.fetch as unknown as {
+        mock: { calls: Array<[Request, unknown]> };
+      };
+      const call = fetchMock.mock.calls.at(-1)!;
+      expect(call[0].method).toBe("PUT");
+      expect(call[0].url).toContain("/events/evt_1");
+      const sentBody = JSON.parse(await call[0].clone().text());
+      expect(sentBody.title).toBe("Winter social, updated");
+    });
+
+    it("[AC-024] rejects an edit that breaks a field rule and keeps the previous valid value", async () => {
+      mockFetchOnce(200, {
+        id: "evt_1",
+        title: "Winter social",
+        description: "",
+        location: "The Boathouse, Bristol",
+        start: "2030-06-01T18:30:00Z",
+        timezone: "UTC",
+        capacity: null,
+        rsvpsClosed: false,
+        linkToken: "hard-to-guess-token",
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/event-form?id=evt_1"]}>
+          <Screen />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByLabelText("Title")).toHaveValue("Winter social");
+
+      const user = userEvent.setup();
+      await user.clear(screen.getByLabelText("Title"));
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      expect(
+        screen.getByText("Give the event a title. Guests see this first."),
+      ).toBeInTheDocument();
+      // Nothing was sent, so the location keeps the value it had before this edit.
+      expect(screen.getByLabelText("Location")).toHaveValue("The Boathouse, Bristol");
+    });
+
+    it("[AC-024] shows the server's rejection message and keeps the event's previous value", async () => {
+      mockFetchOnce(200, {
+        id: "evt_1",
+        title: "Winter social",
+        description: "",
+        location: "The Boathouse, Bristol",
+        start: "2030-06-01T18:30:00Z",
+        timezone: "UTC",
+        capacity: null,
+        rsvpsClosed: false,
+        linkToken: "hard-to-guess-token",
+      });
+
+      render(
+        <MemoryRouter initialEntries={["/event-form?id=evt_1"]}>
+          <Screen />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByLabelText("Title")).toHaveValue("Winter social");
+
+      mockFetchOnce(400, { detail: "Start time must be in the future." });
+
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+      expect(screen.getByText("Start time must be in the future.")).toBeInTheDocument();
+      expect(screen.getByLabelText("Title")).toHaveValue("Winter social");
+    });
+
+    it("[AC-025] refuses access and hides the form when the event belongs to another organiser", async () => {
+      mockFetchOnce(404, { detail: "Event not found." });
+
+      render(
+        <MemoryRouter initialEntries={["/event-form?id=evt_other"]}>
+          <Screen />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByText("This event cannot be opened")).toBeInTheDocument();
+      expect(screen.getByText(/belongs to another organiser/)).toBeInTheDocument();
+      expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    });
+  });
 });

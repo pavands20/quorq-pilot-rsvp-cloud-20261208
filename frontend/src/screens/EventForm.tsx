@@ -2,6 +2,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import React from "react";
 
+import { useSearchParams } from "react-router-dom";
+
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
@@ -16,6 +18,17 @@ const { Calendar, ArrowLeft, AlertCircle, CheckCircle } = Icons;
 // date/start time, a chosen timezone, and an optional description and capacity.
 // Submitting calls the generated client's POST /events; the backend assigns the
 // event's id and its hard-to-guess public link.
+//
+// Edit an owned event (US-009, AC-023..AC-025): when the URL carries an `id` search
+// param, this same screen loads that event through the generated client's
+// GET /events/{event_id}, pre-fills every field, and submitting calls
+// PUT /events/{event_id} instead of POST. The backend's `owned_event` guard answers
+// another organiser's event id with a 404, which is shown here as a plain refusal
+// that hides the form entirely (AC-025, NFR-006): nothing about the event, owned or
+// not, is revealed. Field rules (required, length, future start, capacity range) are
+// the same for create and edit, so `validate` below is shared by both (AC-024): a
+// rejected change never touches the fields on screen, so the previous valid value is
+// what stays visible.
 
 const TIMEZONES = [
   { id: "Europe/London", label: "London, GMT", offset: 0 },
@@ -66,6 +79,16 @@ const shortNow = (id) => {
 
 const startMs = (date, time, id) =>
   Date.parse(date + "T" + time + ":00Z") - zoneOf(id).offset * 3600000;
+
+// The reverse of startMs: the stored instant, read back in the event's own zone, so
+// editing shows the date and time the organiser originally chose.
+const localParts = (isoStart, id) => {
+  const d = new Date(Date.parse(isoStart) + zoneOf(id).offset * 3600000);
+  return {
+    date: d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()),
+    time: pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()),
+  };
+};
 
 const FIELD_LABELS = {
   title: "Title",
@@ -156,11 +179,49 @@ const Field = ({ id, label, hint, error, count, limit, children }) => (
 
 export default function Screen() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const eventId = searchParams.get("id");
+  const isEdit = Boolean(eventId);
+
   const [form, setForm] = React.useState(EMPTY_FORM);
   const [errors, setErrors] = React.useState({});
   const [submitting, setSubmitting] = React.useState(false);
   const [banner, setBanner] = React.useState(null);
   const [created, setCreated] = React.useState(null);
+  const [loadState, setLoadState] = React.useState(isEdit ? "loading" : "ready");
+
+  React.useEffect(() => {
+    if (!isEdit) return undefined;
+    let alive = true;
+    setLoadState("loading");
+    api
+      .GET("/events/{event_id}", { params: { path: { event_id: eventId } } })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error || !data) {
+          setLoadState("refused");
+          return;
+        }
+        const { date, time } = localParts(data.start, data.timezone);
+        setForm({
+          title: data.title || "",
+          description: data.description || "",
+          location: data.location || "",
+          start_date: date,
+          start_time: time,
+          timezone: data.timezone || "",
+          capacity: data.capacity == null ? "" : String(data.capacity),
+        });
+        setLoadState("ready");
+      })
+      .catch(() => {
+        if (alive) setLoadState("refused");
+      });
+    return () => {
+      alive = false;
+    };
+    // Loaded once: the id comes from the URL and does not change while this screen is open.
+  }, [eventId, isEdit]);
 
   const errorKeys = Object.keys(errors);
 
@@ -189,23 +250,40 @@ export default function Screen() {
       startMs(form.start_date, form.start_time, form.timezone),
     ).toISOString();
     const capacity = form.capacity.trim() ? Number(form.capacity.trim()) : null;
-    const { data, error } = await api.POST("/events", {
-      body: {
-        title: form.title.trim(),
-        description: form.description.trim() ? form.description.trim() : null,
-        location: form.location.trim(),
-        start: startIso,
-        timezone: form.timezone,
-        capacity,
-      },
-    });
+    const body = {
+      title: form.title.trim(),
+      description: form.description.trim() ? form.description.trim() : null,
+      location: form.location.trim(),
+      start: startIso,
+      timezone: form.timezone,
+      capacity,
+    };
+    const { data, error } = isEdit
+      ? await api.PUT("/events/{event_id}", { params: { path: { event_id: eventId } }, body })
+      : await api.POST("/events", { body });
     setSubmitting(false);
     if (error) {
       const message =
         (error && (error.detail || error.message)) ||
-        "Something went wrong. The event was not created.";
+        (isEdit
+          ? "Something went wrong. Your changes were not saved."
+          : "Something went wrong. The event was not created.");
       setBanner("submit-error");
       setErrors((e) => ({ ...e, submit: message }));
+      return;
+    }
+    if (isEdit) {
+      const { date, time } = localParts(data.start, data.timezone);
+      setForm({
+        title: data.title || "",
+        description: data.description || "",
+        location: data.location || "",
+        start_date: date,
+        start_time: time,
+        timezone: data.timezone || "",
+        capacity: data.capacity == null ? "" : String(data.capacity),
+      });
+      setBanner("saved");
       return;
     }
     setCreated(data);
@@ -262,16 +340,54 @@ export default function Screen() {
           className="text-[32px] font-bold leading-none tracking-[-0.02em]"
           style={{ fontFamily: brand.fontHeading }}
         >
-          Create event
+          {isEdit ? "Edit event" : "Create event"}
         </h1>
         <p className="mt-2 text-[14px]" style={{ color: brand.neutralColor }}>
-          Add the key details. You get a public link to share once it is created.
+          {isEdit
+            ? "Change any field and save. Guests and your lists see the updated details right away."
+            : "Add the key details. You get a public link to share once it is created."}
         </p>
       </header>
 
       <div className="mt-5 h-0.5 w-full" style={{ backgroundColor: brand.primaryColor }} />
 
-      {created ? (
+      {isEdit && loadState === "loading" ? (
+        <p className="mt-8 text-[14px]" style={{ color: brand.neutralColor }} role="status">
+          Loading your event…
+        </p>
+      ) : isEdit && loadState === "refused" ? (
+        <div
+          className="rsvp-in mt-8 border-2 p-5"
+          role="alert"
+          style={{ borderColor: brand.accentColor, borderRadius: brand.radius }}
+        >
+          <p
+            className="flex items-center gap-2 text-[16px] font-bold"
+            style={{ color: brand.accentColor }}
+          >
+            <AlertCircle size={18} aria-hidden="true" />
+            This event cannot be opened
+          </p>
+          <p className="mt-2 text-[14px]" style={{ color: brand.neutralColor }}>
+            It does not exist, or it belongs to another organiser. You can only view and change your
+            own events.
+          </p>
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => navigate("events")}
+              className={btnPrimary}
+              style={{
+                backgroundColor: brand.primaryColor,
+                borderRadius: brand.radius,
+                outlineColor: brand.accentColor,
+              }}
+            >
+              Back to my events
+            </button>
+          </div>
+        </div>
+      ) : created ? (
         <div
           className="rsvp-in mt-8 border-2 p-5"
           role="status"
@@ -323,7 +439,7 @@ export default function Screen() {
                 {errorKeys.length === 1
                   ? "One detail needs fixing"
                   : errorKeys.length + " details need fixing"}{" "}
-                before this event is created
+                before {isEdit ? "these changes are saved" : "this event is created"}
               </p>
               <p className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
                 Nothing was sent, so everything you typed is still here.
@@ -363,7 +479,25 @@ export default function Screen() {
                 {errors.submit}
               </p>
               <p className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
-                Nothing was sent, so everything you typed is still here.
+                {isEdit
+                  ? "The change was rejected, so the event keeps its previous valid value."
+                  : "Nothing was sent, so everything you typed is still here."}
+              </p>
+            </div>
+          ) : null}
+
+          {banner === "saved" ? (
+            <div
+              className="rsvp-in mb-6 border-2 p-4"
+              role="status"
+              style={{ borderColor: brand.primaryColor, borderRadius: brand.radius }}
+            >
+              <p className="flex items-center gap-2 text-[14px] font-bold">
+                <CheckCircle size={16} aria-hidden="true" />
+                Changes saved
+              </p>
+              <p className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
+                The public event page and your lists now show these details.
               </p>
             </div>
           ) : null}
@@ -529,7 +663,13 @@ export default function Screen() {
                 outlineColor: brand.accentColor,
               }}
             >
-              {submitting ? "Creating event" : "Create event"}
+              {isEdit
+                ? submitting
+                  ? "Saving changes"
+                  : "Save changes"
+                : submitting
+                  ? "Creating event"
+                  : "Create event"}
             </button>
             <button
               type="button"
@@ -541,7 +681,9 @@ export default function Screen() {
             </button>
           </div>
           <p className="mt-3 text-[12px]" style={{ color: brand.neutralColor }}>
-            Creating an event does not email anyone. Share the event link yourself.
+            {isEdit
+              ? "Saving changes does not email your guests. Share updates yourself."
+              : "Creating an event does not email anyone. Share the event link yourself."}
           </p>
         </form>
       )}
