@@ -311,7 +311,9 @@ export interface components {
          * EventRead
          * @description An event as the organiser (or, for `link_token`, a guest) sees it. No billing,
          *     payment, ticket, recurring, multi-organiser or calendar field exists here (AC-067,
-         *     AC-068). `link_token` is simply the event's own id (app/models.py: `Event`).
+         *     AC-068). `link_token` is a distinct, high-entropy identifier generated for the
+         *     event's public link (AC-021, AC-022): it is not the event's own id, is not derived
+         *     from it or from any other field, and cannot feasibly be guessed or enumerated.
          */
         EventRead: {
             /** Id */

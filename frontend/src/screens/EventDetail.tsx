@@ -8,6 +8,12 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
 import { formatEventDateLong } from "@/lib/timezone";
+import { api } from "@/api/client";
+
+// The public link shown here (AC-021) is the event's own `linkToken`, fetched through
+// the generated client's GET /events/{event_id}: a distinct, high-entropy value the
+// backend generates (AC-022), never derived from the event's id or any other field.
+const PUBLIC_LINK_BASE = "rsvp.cloud/e/";
 
 const { Button, Select, Badge, Stat, Empty } = UI;
 
@@ -123,6 +129,31 @@ export default function Screen() {
   const [syncedAt, setSyncedAt] = React.useState("08 Dec, 09:41");
   const [confirming, setConfirming] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [linkToken, setLinkToken] = React.useState(null);
+  const [linkState, setLinkState] = React.useState("loading");
+
+  React.useEffect(() => {
+    let alive = true;
+    api
+      .GET("/events/{event_id}", { params: { path: { event_id: EVENT.id } } })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error || !data || !data.linkToken) {
+          setLinkState("error");
+          return;
+        }
+        setLinkToken(data.linkToken);
+        setLinkState("ready");
+      })
+      .catch(() => {
+        if (alive) setLinkState("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const publicLink = linkToken ? PUBLIC_LINK_BASE + linkToken : null;
 
   const timers = React.useRef([]);
   const cancelRef = React.useRef(null);
@@ -151,7 +182,8 @@ export default function Screen() {
   };
 
   const copyLink = () => {
-    const text = "https://" + EVENT.link;
+    if (!publicLink) return;
+    const text = "https://" + publicLink;
     try {
       const w = navigator.clipboard && navigator.clipboard.writeText(text);
       if (w && w.then) {
@@ -302,13 +334,18 @@ export default function Screen() {
               className="break-all text-[15px] tracking-[0.01em]"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {EVENT.link}
+              {linkState === "loading"
+                ? "Loading your public link…"
+                : linkState === "error"
+                  ? "Your public link could not be loaded."
+                  : publicLink}
             </code>
             <button
               type="button"
               onClick={copyLink}
+              disabled={linkState !== "ready"}
               className={
-                "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors duration-150 hover:bg-white " +
+                "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors duration-150 hover:bg-white disabled:opacity-40 " +
                 focusRing
               }
               style={{
@@ -318,7 +355,7 @@ export default function Screen() {
                 borderRadius: brand.radius,
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.color = ink;
+                if (linkState === "ready") e.currentTarget.style.color = ink;
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "#ffffff";
@@ -335,13 +372,15 @@ export default function Screen() {
           <p
             aria-live="polite"
             className="mt-2 text-[13px]"
-            style={{ color: copy === "error" ? accent : muted }}
+            style={{ color: copy === "error" || linkState === "error" ? accent : muted }}
           >
-            {copy === "error"
-              ? "The browser blocked copying. Select the link above and copy it by hand."
-              : copy === "done"
-                ? "Link copied. Anyone with it can answer; nobody can guess it."
-                : "Share this with your guests. They answer without an account."}
+            {linkState === "error"
+              ? "The link could not be loaded. Reload the page to try again."
+              : copy === "error"
+                ? "The browser blocked copying. Select the link above and copy it by hand."
+                : copy === "done"
+                  ? "Link copied. Anyone with it can answer; nobody can guess it."
+                  : "Share this with your guests. They answer without an account."}
           </p>
         </section>
 

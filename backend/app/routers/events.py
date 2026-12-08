@@ -9,6 +9,7 @@ apart. No billing, payment or ticket feature exists anywhere here (AC-067).
 
 import csv
 import io
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
@@ -156,6 +157,14 @@ def validate_event_create(body: EventCreate) -> dict:
     }
 
 
+def generate_link_token() -> str:
+    """A fresh public link token (AC-021, AC-022): 32 hex characters from 16 random
+    bytes (128 bits), long and random enough that it cannot feasibly be guessed or
+    enumerated, and not derived from the event's id or any other field.
+    """
+    return secrets.token_hex(16)
+
+
 def _event_read(event: Event) -> EventRead:
     return EventRead(
         id=event.id,
@@ -166,7 +175,7 @@ def _event_read(event: Event) -> EventRead:
         timezone=event.timezone,
         capacity=event.capacity,
         rsvps_closed=event.rsvps_closed,
-        link_token=event.id,
+        link_token=event.link_token,
     )
 
 
@@ -278,6 +287,7 @@ def create_event(
         id=str(uuid4()),
         organiser_id=organiser.id,
         rsvps_closed=False,
+        link_token=generate_link_token(),
         created_at=datetime.now(UTC),
         **fields,
     )

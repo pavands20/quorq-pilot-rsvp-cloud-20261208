@@ -69,6 +69,7 @@ def _event(
         timezone=timezone,
         capacity=None,
         rsvps_closed=rsvps_closed,
+        link_token=secrets.token_hex(16),
         created_at=datetime.now(UTC),
     )
     db_session.add(event)

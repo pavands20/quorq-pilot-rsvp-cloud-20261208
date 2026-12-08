@@ -1,14 +1,17 @@
 """The guest-facing side of an event: the public link page and its RSVP form (FR-5).
 
 No session is required here (a guest never has an account): anyone with the link can
-read the event and answer. The link token is simply the event's own id
-(app/models.py: `Event`); an unknown id is refused the same way whether it never
-existed or was deleted (US-005).
+read the event and answer. The link token is a separate, high-entropy identifier
+generated at creation time (app/models.py: `Event.link_token`; US-008, AC-021,
+AC-022), distinct from the event's own id and not derivable from it: a tampered or
+enumerated guess never resolves to a real event. An unknown token is refused the
+same way whether it never existed or was deleted (US-005).
 """
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
@@ -21,7 +24,7 @@ router = APIRouter(prefix="/public/events", tags=["Public"])
 
 
 def _find_event(db: DbSession, link_token: str) -> Event:
-    event = db.get(Event, link_token)
+    event = db.scalars(select(Event).where(Event.link_token == link_token)).first()
     if event is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found.")
     return event
