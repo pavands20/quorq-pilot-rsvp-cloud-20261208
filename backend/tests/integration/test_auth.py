@@ -338,3 +338,290 @@ def test_tc064_expired_session_rejected_when_listing_events(
 
     events_response = client.get("/events", headers={"Authorization": f"Bearer {tok}"})
     assert events_response.status_code == 401
+
+
+# US-004.4: Protected organiser access integration tests
+# (TC-025, TC-026, TC-027, TC-028, TC-029, TC-032, TC-033, TC-034, TC-035, TC-036,
+#  TC-037, TC-038, TC-039, TC-040, TC-041, TC-042, TC-045)
+
+
+def _auth_headers(tok: str) -> dict:
+    return {"Authorization": f"Bearer {tok}"}
+
+
+def _new_organiser(client: TestClient, email: str) -> str:
+    """Signs up a fresh organiser account through the API and returns its session token."""
+    pw = secrets.token_urlsafe(16)[:9]
+    response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert response.status_code in (200, 201), response.text
+    return response.json()["token"]
+
+
+def _create_event(client: TestClient, tok: str, title: str) -> dict:
+    payload = {
+        "title": title,
+        "start": "2027-01-20T10:00:00",
+        "timezone": "Europe/London",
+        "capacity": 50,
+    }
+    response = client.post("/events", json=payload, headers=_auth_headers(tok))
+    assert response.status_code in (200, 201), response.text
+    return response.json()
+
+
+def _add_rsvp(
+    client: TestClient,
+    event_id: str,
+    name: str,
+    email: str,
+    rsvp_response: str,
+    extra_guests: int = 0,
+) -> dict:
+    payload = {
+        "name": name,
+        "email": email,
+        "response": rsvp_response,
+        "extraGuests": extra_guests,
+    }
+    response = client.post(f"/events/{event_id}/rsvps", json=payload)
+    assert response.status_code in (200, 201), response.text
+    return response.json()
+
+
+def test_tc025_list_events_refused_without_a_session(client: TestClient) -> None:
+    response = client.get("/events")
+
+    assert response.status_code == 401
+    assert not isinstance(response.json(), list)
+
+
+def test_tc026_open_a_single_event_refused_without_a_session(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    event = _create_event(client, alice_tok, "Alice Launch Party")
+
+    response = client.get(f"/events/{event['id']}")
+
+    assert response.status_code == 401
+    assert "Alice Launch Party" not in response.text
+
+
+def test_tc027_create_event_refused_without_a_session(client: TestClient) -> None:
+    payload = {
+        "title": "Product Launch",
+        "start": "2027-01-20T10:00:00",
+        "timezone": "Europe/London",
+        "capacity": 50,
+    }
+
+    response = client.post("/events", json=payload)
+
+    assert response.status_code == 401
+
+
+def test_tc028_access_refused_after_signing_out(client: TestClient) -> None:
+    email = "alice@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert signup_response.status_code in (200, 201)
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": pw})
+    assert signin_response.status_code == 200
+    tok = signin_response.json()["token"]
+
+    signout_response = client.post("/auth/sign-out", headers=_auth_headers(tok))
+    assert signout_response.status_code == 200
+
+    events_response = client.get("/events", headers=_auth_headers(tok))
+    assert events_response.status_code == 401
+
+
+def test_tc029_session_rejected_when_the_account_has_been_removed(
+    client: TestClient, db_session: Session
+) -> None:
+    email = "carol@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert signup_response.status_code in (200, 201)
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": pw})
+    assert signin_response.status_code == 200
+    tok = signin_response.json()["token"]
+
+    _remove_account(db_session, email)
+
+    response = client.get("/me", headers=_auth_headers(tok))
+
+    assert response.status_code == 401
+
+
+def test_tc032_access_refused_after_the_session_has_expired_through_inactivity(
+    client: TestClient, db_session: Session
+) -> None:
+    email = "alice@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+    assert signup_response.status_code in (200, 201)
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": pw})
+    assert signin_response.status_code == 200
+    tok = signin_response.json()["token"]
+
+    _expire_session(db_session, tok)
+
+    response = client.get("/events", headers=_auth_headers(tok))
+
+    assert response.status_code == 401
+    assert not isinstance(response.json(), list)
+
+
+def test_tc033_edit_event_refused_without_a_session(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    event = _create_event(client, alice_tok, "Alice Launch Party")
+
+    response = client.put(f"/events/{event['id']}", json={"title": "Changed Title"})
+
+    assert response.status_code == 401
+
+    check_response = client.get(f"/events/{event['id']}", headers=_auth_headers(alice_tok))
+    assert check_response.status_code == 200
+    assert check_response.json()["title"] == "Alice Launch Party"
+
+
+def test_tc034_delete_event_refused_without_a_session(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    event = _create_event(client, alice_tok, "Alice Launch Party")
+
+    response = client.delete(f"/events/{event['id']}")
+
+    assert response.status_code == 401
+
+    check_response = client.get(f"/events/{event['id']}", headers=_auth_headers(alice_tok))
+    assert check_response.status_code == 200
+
+
+def test_tc035_close_event_refused_without_a_session(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    event = _create_event(client, alice_tok, "Alice Launch Party")
+
+    response = client.post(f"/events/{event['id']}/close")
+
+    assert response.status_code == 401
+
+    check_response = client.get(f"/events/{event['id']}", headers=_auth_headers(alice_tok))
+    assert check_response.status_code == 200
+
+
+def test_tc036_events_list_only_shows_the_signed_in_organisers_own_events(
+    client: TestClient,
+) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    alice_event = _create_event(client, alice_tok, "Alice Launch Party")
+
+    bob_tok = _new_organiser(client, "bob@example.com")
+    _create_event(client, bob_tok, "Bob Workshop")
+
+    response = client.get("/events", headers=_auth_headers(alice_tok))
+
+    assert response.status_code == 200
+    events = response.json()
+    assert any(event["id"] == alice_event["id"] for event in events)
+    assert not any(event.get("title") == "Bob Workshop" for event in events)
+
+
+def test_tc037_reading_another_organisers_event_is_refused(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+
+    response = client.get(f"/events/{bob_event['id']}", headers=_auth_headers(alice_tok))
+
+    assert response.status_code in (403, 404)
+    assert "Bob Workshop" not in response.text
+
+
+def test_tc038_editing_another_organisers_event_is_refused(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+
+    response = client.put(
+        f"/events/{bob_event['id']}",
+        json={"title": "Hijacked Title"},
+        headers=_auth_headers(alice_tok),
+    )
+
+    assert response.status_code in (403, 404)
+
+    check_response = client.get(f"/events/{bob_event['id']}", headers=_auth_headers(bob_tok))
+    assert check_response.status_code == 200
+    assert check_response.json()["title"] == "Bob Workshop"
+
+
+def test_tc039_deleting_another_organisers_event_is_refused(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+
+    response = client.delete(f"/events/{bob_event['id']}", headers=_auth_headers(alice_tok))
+
+    assert response.status_code in (403, 404)
+
+    check_response = client.get(f"/events/{bob_event['id']}", headers=_auth_headers(bob_tok))
+    assert check_response.status_code == 200
+
+
+def test_tc040_closing_another_organisers_event_is_refused(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+
+    response = client.post(f"/events/{bob_event['id']}/close", headers=_auth_headers(alice_tok))
+
+    assert response.status_code in (403, 404)
+
+
+def test_tc041_reading_another_organisers_guest_list_is_refused(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+    _add_rsvp(client, bob_event["id"], "Dana Lee", "dana@example.com", "Yes")
+
+    response = client.get(f"/events/{bob_event['id']}/rsvps", headers=_auth_headers(alice_tok))
+
+    assert response.status_code in (403, 404)
+    assert "dana@example.com" not in response.text
+
+
+def test_tc042_downloading_another_organisers_guest_list_csv_is_refused(
+    client: TestClient,
+) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+    _add_rsvp(client, bob_event["id"], "Dana Lee", "dana@example.com", "Yes")
+
+    response = client.get(f"/events/{bob_event['id']}/rsvps.csv", headers=_auth_headers(alice_tok))
+
+    assert response.status_code in (403, 404)
+    assert "dana@example.com" not in response.text
+
+
+def test_tc045_removing_another_organisers_guest_data_is_refused(client: TestClient) -> None:
+    alice_tok = _new_organiser(client, "alice@example.com")
+    bob_tok = _new_organiser(client, "bob@example.com")
+    bob_event = _create_event(client, bob_tok, "Bob Workshop")
+    _add_rsvp(client, bob_event["id"], "Dana Lee", "dana@example.com", "Yes", extra_guests=1)
+
+    response = client.delete(f"/events/{bob_event['id']}", headers=_auth_headers(alice_tok))
+
+    assert response.status_code in (403, 404)
+
+    check_response = client.get(f"/events/{bob_event['id']}/rsvps", headers=_auth_headers(bob_tok))
+    assert check_response.status_code == 200
+    rsvps = check_response.json()
+    dana = next(rsvp for rsvp in rsvps if rsvp.get("email") == "dana@example.com")
+    assert dana["response"] == "Yes"
+    assert dana.get("extraGuests") == 1

@@ -72,3 +72,13 @@ class SignOutResponse(ApiModel):
     """What POST /auth/sign-out returns: confirmation that the session is revoked (AC-007)."""
 
     detail: str = "Signed out."
+
+
+class MeResponse(ApiModel):
+    """What GET /me returns when the session is valid: the signed-in organiser, resolved
+    for the SPA on load (AC-010). A session that is expired, signed out or belongs to a
+    removed account never reaches this model: it is refused with SESSION_INVALID instead.
+    """
+
+    id: str
+    email: str

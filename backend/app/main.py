@@ -18,6 +18,7 @@ from sqlalchemy import inspect
 from app import auth
 from app.database import DATABASE_URL, engine
 from app.routers import auth as auth_router
+from app.routers import me as me_router
 from app.routers import sign_up
 from app.seed import seed_from_env
 
@@ -86,6 +87,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(auth_router.router)
 app.include_router(sign_up.router)
+app.include_router(me_router.router)
 
 
 @app.get("/health")
