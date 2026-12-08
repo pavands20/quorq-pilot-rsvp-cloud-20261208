@@ -736,7 +736,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RsvpCreate"
+                "$ref": "#/components/schemas/PublicRsvpRequest"
               }
             }
           }
@@ -759,14 +759,7 @@
             "description": "RSVPs are closed because the event has started."
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Name is required. / A valid email is required. / Extra guests must be between 0 and 5."
           }
         }
       }
@@ -1242,6 +1235,42 @@
         ],
         "title": "PublicEventRead",
         "description": "GET /public/events/{link_token}: what a guest sees. No names, emails or\nheadcount (US-005): just enough to decide whether to answer."
+      },
+      "PublicRsvpRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "Yes",
+              "No",
+              "Maybe"
+            ],
+            "title": "Response"
+          },
+          "extraGuests": {
+            "type": "integer",
+            "title": "Extraguests",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "response"
+        ],
+        "title": "PublicRsvpRequest",
+        "description": "POST /public/events/{link_token}/rsvp body.\n\n`name` must be present and not blank, and `email` a valid format (AC-037):\nPydantic's own presence and `EmailStr` checks return the field-level 422 a guest\nneeds before the handler ever runs. `extra_guests` only matters for a Yes answer\n(AC-038, AC-039): a No or Maybe submission has it zeroed here regardless of what\nwas sent, since extra guests apply only to Yes and never need to be refused for a\nresponse that is about to ignore them; a Yes submission outside 0-5 is refused\nwith a clear range message."
       },
       "RsvpCreate": {
         "properties": {

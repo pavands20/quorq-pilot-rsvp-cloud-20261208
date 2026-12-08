@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -103,5 +103,119 @@ describe("Public Event & RSVP", () => {
     renderAt("/public-event");
 
     expect(screen.getByText("We cannot find that event")).toBeInTheDocument();
+  });
+
+  it("[AC-036] submits a valid Yes answer with extra guests and shows a confirmation", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Alex Rivers" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "alex@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    fireEvent.change(screen.getByLabelText("Extra guests with you"), {
+      target: { value: "2" },
+    });
+
+    mockFetchOnce(201, {
+      id: "r-1",
+      name: "Alex Rivers",
+      email: "alex@example.com",
+      response: "Yes",
+      extraGuests: 2,
+      answeredAt: "2026-12-08T10:00:00Z",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Thanks Alex. The organiser has your answer.")).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("heading", { name: "Answer saved" })).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+  });
+
+  it("[AC-037] shows a clear message when name and email are left empty, and does not submit", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    expect(screen.getByText("Tell us the name to put on the list.")).toBeInTheDocument();
+    expect(
+      screen.getByText("We need an email so you can change your answer later."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-037] shows a clear message when the email is not a valid format, and does not submit", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Jo Park" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "not-an-email" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    expect(
+      screen.getByText("That email does not look right. Check for a missing @ or domain."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-038] zeroes extra guests when the response is No, regardless of what was entered", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Robin Lee" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "robin@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+
+    mockFetchOnce(201, {
+      id: "r-2",
+      name: "Robin Lee",
+      email: "robin@example.com",
+      response: "No",
+      extraGuests: 0,
+      answeredAt: "2026-12-08T10:00:00Z",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Answer saved" })).toBeInTheDocument(),
+    );
+
+    const fetchMock = globalThis.fetch as unknown as {
+      mock: { calls: Array<[Request, unknown]> };
+    };
+    const call = fetchMock.mock.calls.at(-1)!;
+    const sentBody = JSON.parse(await call[0].clone().text());
+    expect(sentBody.response).toBe("No");
+    expect(sentBody.extraGuests).toBe(0);
+  });
+
+  it("[AC-039] shows a clear message when Yes is chosen with extra guests outside 0-5, and does not submit", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam Tui" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    fireEvent.change(screen.getByLabelText("Extra guests with you"), {
+      target: { value: "6" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    expect(
+      screen.getByText("Extra guests must be a whole number from 0 to 5."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
   });
 });

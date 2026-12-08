@@ -48,6 +48,7 @@ from app.schemas_events import (
     RsvpCreate,
     RsvpRead,
 )
+from app.schemas_rsvp import PublicRsvpRequest
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -225,7 +226,7 @@ def owned_event(db: DbSession, organiser: User, event_id: str) -> Event:
     return event
 
 
-def record_rsvp(db: DbSession, event: Event, body: RsvpCreate) -> Rsvp:
+def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpRequest) -> Rsvp:
     """Records `body` as a guest's answer to `event` (FR-5..FR-7): updates the guest's
     earlier answer in place when the same email answers again (FR-6), zeroes extra
     guests for anything but Yes, and refuses a Yes that would push the headcount past

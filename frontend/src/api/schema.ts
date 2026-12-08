@@ -473,6 +473,37 @@ export interface components {
             rsvpOpen: boolean;
         };
         /**
+         * PublicRsvpRequest
+         * @description POST /public/events/{link_token}/rsvp body.
+         *
+         *     `name` must be present and not blank, and `email` a valid format (AC-037):
+         *     Pydantic's own presence and `EmailStr` checks return the field-level 422 a guest
+         *     needs before the handler ever runs. `extra_guests` only matters for a Yes answer
+         *     (AC-038, AC-039): a No or Maybe submission has it zeroed here regardless of what
+         *     was sent, since extra guests apply only to Yes and never need to be refused for a
+         *     response that is about to ignore them; a Yes submission outside 0-5 is refused
+         *     with a clear range message.
+         */
+        PublicRsvpRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Response
+             * @enum {string}
+             */
+            response: "Yes" | "No" | "Maybe";
+            /**
+             * Extraguests
+             * @default 0
+             */
+            extraGuests: number;
+        };
+        /**
          * RsvpCreate
          * @description POST .../rsvps and POST /public/events/{link_token}/rsvp body.
          */
@@ -1144,7 +1175,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RsvpCreate"];
+                "application/json": components["schemas"]["PublicRsvpRequest"];
             };
         };
         responses: {
@@ -1171,14 +1202,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Name is required. / A valid email is required. / Extra guests must be between 0 and 5. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };

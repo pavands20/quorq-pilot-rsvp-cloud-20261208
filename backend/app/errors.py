@@ -82,3 +82,18 @@ EVENT_RSVP_CLOSED_STARTED = ApiError(
 # exist, or exists but is owned by another organiser. One message and status for both,
 # so a caller can never tell an event that is not theirs from one that was never there.
 EVENT_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "Event not found.")
+
+# POST /public/events/{link_token}/rsvp (AC-037): raised by Pydantic's presence and
+# min_length checks on PublicRsvpRequest.name.
+RSVP_NAME_REQUIRED = ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "Name is required.")
+
+# POST /public/events/{link_token}/rsvp (AC-037): raised by Pydantic's EmailStr
+# validation on PublicRsvpRequest.email.
+RSVP_INVALID_EMAIL = ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "A valid email is required.")
+
+# POST /public/events/{link_token}/rsvp (AC-039): a Yes response with extra guests
+# outside 0-5. A No or Maybe response is never refused for this (AC-038): it has its
+# extra guests zeroed instead, on PublicRsvpRequest itself.
+RSVP_EXTRA_GUESTS_RANGE = ApiError(
+    status.HTTP_422_UNPROCESSABLE_ENTITY, "Extra guests must be between 0 and 5."
+)

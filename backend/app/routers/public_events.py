@@ -15,10 +15,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
-from app.errors import EVENT_NOT_FOUND, EVENT_RSVP_CLOSED_STARTED
+from app.errors import (
+    EVENT_NOT_FOUND,
+    EVENT_RSVP_CLOSED_STARTED,
+    RSVP_EXTRA_GUESTS_RANGE,
+    RSVP_INVALID_EMAIL,
+    RSVP_NAME_REQUIRED,
+)
 from app.models import Event
 from app.routers.events import _rsvp_read, record_rsvp
-from app.schemas_events import PublicEventRead, RsvpCreate, RsvpRead
+from app.schemas_events import PublicEventRead, RsvpRead
+from app.schemas_rsvp import PublicRsvpRequest
 
 router = APIRouter(prefix="/public/events", tags=["Public"])
 
@@ -56,11 +63,17 @@ def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)])
         EVENT_RSVP_CLOSED_STARTED.status_code: {
             "description": EVENT_RSVP_CLOSED_STARTED.message,
         },
+        RSVP_NAME_REQUIRED.status_code: {
+            "description": (
+                f"{RSVP_NAME_REQUIRED.message} / {RSVP_INVALID_EMAIL.message} / "
+                f"{RSVP_EXTRA_GUESTS_RANGE.message}"
+            ),
+        },
     },
 )
 def submit_public_rsvp(
     link_token: str,
-    body: RsvpCreate,
+    body: PublicRsvpRequest,
     db: Annotated[DbSession, Depends(get_db)],
 ) -> RsvpRead:
     event = _find_event(db, link_token)

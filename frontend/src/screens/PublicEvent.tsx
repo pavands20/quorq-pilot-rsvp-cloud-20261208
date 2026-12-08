@@ -113,9 +113,6 @@ export default function Screen() {
   const [formError, setFormError] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState(null);
-  const timer = React.useRef(null);
-
-  React.useEffect(() => () => clearTimeout(timer.current), []);
 
   const { dateLong, time, tzName, weekday, day, monthYear } = event
     ? formatEventDateLong(event.start, event.timezone)
@@ -136,7 +133,7 @@ export default function Screen() {
     setFormError(null);
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const next = {};
     if (!form.name.trim()) next.name = "Tell us the name to put on the list.";
@@ -159,16 +156,43 @@ export default function Screen() {
       });
       return;
     }
+
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const responseValue = form.response === "yes" ? "Yes" : form.response === "no" ? "No" : "Maybe";
+    // AC-038: extra guests apply only to Yes, so anything else is sent as zero.
+    const extraGuests = form.response === "yes" ? Number(form.extra_guests) : 0;
+
     setBusy(true);
-    timer.current = setTimeout(() => {
-      setBusy(false);
-      setResult({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        response: form.response,
-        extra_guests: form.response === "yes" ? Number(form.extra_guests) : 0,
+    try {
+      const { data, error, response } = await api.POST("/public/events/{link_token}/rsvp", {
+        params: { path: { link_token: linkToken } },
+        body: { name, email, response: responseValue, extraGuests },
       });
-    }, 650);
+      if (error || !data) {
+        let body = "Something went wrong sending your answer. Please try again.";
+        if (response && response.status === 403) {
+          body = "RSVPs are closed because the event has started.";
+        } else if (response && response.status === 409) {
+          body = "This event is full.";
+        }
+        setFormError({ title: "Your answer was not saved", body });
+        return;
+      }
+      setResult({
+        name: data.name,
+        email: data.email,
+        response: form.response,
+        extra_guests: data.extraGuests,
+      });
+    } catch {
+      setFormError({
+        title: "Your answer was not saved",
+        body: "Something went wrong sending your answer. Please try again.",
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const chosen = RESPONSES.find((r) => r.value === (result ? result.response : form.response));
