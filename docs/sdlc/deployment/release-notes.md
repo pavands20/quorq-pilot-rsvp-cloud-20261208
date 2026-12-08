@@ -3,6 +3,17 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 51bfa90d6190 — 2026-12-08
+
+**Commit:** `51bfa90`
+
+**Delivered:**
+- US-015: Capacity enforcement
+- US-017: Automatic RSVP closing after start time
+- US-018: View an event's guest list
+- US-019: Filter the guest list by response
+- US-020: Export a guest list as CSV
+
 ## 62073c330c6d — 2026-12-08
 
 **Commit:** `62073c3`
