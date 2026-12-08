@@ -7,8 +7,26 @@ stays `start`, but `extra_guests` becomes `extraGuests` and so on.
 """
 
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import model_validator
 
 from app.api_model import ApiModel
+
+
+def _as_local(start: datetime, timezone: str) -> datetime:
+    """`start` shown as wall-clock time in `timezone` (AC-019): what is stored is the
+    absolute instant, which the database may hand back in any offset (typically UTC);
+    converting it through the event's own chosen timezone recovers the date and start
+    time as the organiser entered it, for the organiser and for any guest alike. Left
+    unchanged when `timezone` is not one `zoneinfo` recognises, so a response is never
+    broken by a value AC-019/AC-020 already refuse at creation or edit time.
+    """
+    try:
+        zone = ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return start
+    return start.astimezone(zone)
 
 
 class EventCreate(ApiModel):
@@ -27,7 +45,11 @@ class EventCreate(ApiModel):
     title: str | None = None
     description: str | None = None
     location: str | None = None
-    start: datetime | None = None
+    # `datetime | str`, not just `datetime`: a `datetime` built directly (unit tests)
+    # passes straight through, but an empty string from a JSON body would otherwise
+    # fail Pydantic's own datetime parsing with a generic 422 before the handler ever
+    # saw it, instead of the AC-015 "required" message the handler itself returns.
+    start: datetime | str | None = None
     timezone: str | None = None
     capacity: int | float | str | None = None
 
@@ -40,7 +62,7 @@ class EventUpdate(ApiModel):
     title: str | None = None
     description: str | None = None
     location: str | None = None
-    start: datetime | None = None
+    start: datetime | str | None = None
     timezone: str | None = None
     capacity: int | None = None
 
@@ -62,6 +84,11 @@ class EventRead(ApiModel):
     capacity: int | None = None
     rsvps_closed: bool = False
     link_token: str | None = None
+
+    @model_validator(mode="after")
+    def _localize_start(self) -> "EventRead":
+        self.start = _as_local(self.start, self.timezone)
+        return self
 
 
 class DeleteEventResponse(ApiModel):
@@ -107,3 +134,8 @@ class PublicEventRead(ApiModel):
     location: str | None = None
     description: str | None = None
     rsvp_open: bool = True
+
+    @model_validator(mode="after")
+    def _localize_start(self) -> "PublicEventRead":
+        self.start = _as_local(self.start, self.timezone)
+        return self

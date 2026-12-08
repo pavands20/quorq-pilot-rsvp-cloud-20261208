@@ -360,6 +360,7 @@ def _new_organiser(client: TestClient, email: str) -> str:
 def _create_event(client: TestClient, tok: str, title: str) -> dict:
     payload = {
         "title": title,
+        "location": "Main Hall",
         "start": "2027-01-20T10:00:00",
         "timezone": "Europe/London",
         "capacity": 50,

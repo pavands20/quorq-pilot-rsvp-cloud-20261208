@@ -20,6 +20,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.auth import current_user as current_organiser
 from app.database import get_db
 from app.errors import (
     EVENT_CANNOT_REOPEN_STARTED,
@@ -37,7 +38,6 @@ from app.errors import (
     ApiError,
 )
 from app.models import Event, Rsvp, User
-from app.routers import current_organiser
 from app.schemas_events import (
     CloseEventRequest,
     DeleteEventResponse,
@@ -87,6 +87,29 @@ def localize_start(start: datetime, timezone: str) -> datetime:
     return start.replace(tzinfo=zone)
 
 
+def _coerce_start(value: datetime | str | None) -> datetime | None:
+    """`value` as a `datetime`, or `None` when it is missing (AC-015).
+
+    `EventCreate.start`/`EventUpdate.start` stay typed as `datetime | str | None`
+    (schemas_events.py) so an empty string from a JSON body reaches here instead of
+    failing Pydantic's own parsing with a generic 422. A `datetime` built directly, as
+    the unit tests do, passes straight through; a string is required, non-blank and a
+    valid ISO date-time, or this returns `None` exactly like a value never given at
+    all, so the caller raises the one AC-015 "required" message for every such case.
+    """
+    if value is None:
+        return value
+    if isinstance(value, datetime):
+        return value
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
 def _event_started(event: Event) -> bool:
     """Whether `event`'s start time has already passed (AC-020): `start_at` is the
     absolute instant computed from the wall-clock time the organiser entered and the
@@ -133,7 +156,8 @@ def validate_event_create(body: EventCreate) -> dict:
     """
     title = _required_text(body.title, EVENT_TITLE_REQUIRED)
     location = _required_text(body.location, EVENT_LOCATION_REQUIRED)
-    if body.start is None:
+    start = _coerce_start(body.start)
+    if start is None:
         raise HTTPException(EVENT_START_REQUIRED.status_code, EVENT_START_REQUIRED.message)
     timezone = _required_text(body.timezone, EVENT_TIMEZONE_REQUIRED)
 
@@ -141,7 +165,7 @@ def validate_event_create(body: EventCreate) -> dict:
     _validated_length(location, 200, EVENT_LOCATION_TOO_LONG)
     _validated_length(body.description, 2000, EVENT_DESCRIPTION_TOO_LONG)
 
-    start_at = localize_start(body.start, timezone)
+    start_at = localize_start(start, timezone)
     if start_at <= datetime.now(UTC):
         raise HTTPException(EVENT_START_NOT_FUTURE.status_code, EVENT_START_NOT_FUTURE.message)
 
@@ -345,7 +369,10 @@ def update_event(
         else:
             timezone = event.timezone
         if body.start is not None:
-            start_at = localize_start(body.start, timezone)
+            start = _coerce_start(body.start)
+            if start is None:
+                raise HTTPException(EVENT_START_REQUIRED.status_code, EVENT_START_REQUIRED.message)
+            start_at = localize_start(start, timezone)
         else:
             _zone(timezone)
             start_at = event.start_at
