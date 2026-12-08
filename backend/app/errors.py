@@ -31,3 +31,10 @@ PASSWORD_TOO_SHORT = ApiError(
 # One generic message for both a wrong password and an unregistered email, so the
 # response never reveals whether the email exists.
 INVALID_CREDENTIALS = ApiError(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password.")
+
+# POST /auth/sign-out, and any organiser page (AC-008, AC-009): the session token is
+# missing, already revoked, expired through inactivity, or belongs to a removed account.
+# One message for all of these, so a client never learns which case it hit.
+SESSION_INVALID = ApiError(
+    status.HTTP_401_UNAUTHORIZED, "Session is invalid or expired. Sign in again."
+)

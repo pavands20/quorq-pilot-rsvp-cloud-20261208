@@ -66,3 +66,9 @@ class SignInResponse(ApiModel):
     id: str
     email: str
     token: str
+
+
+class SignOutResponse(ApiModel):
+    """What POST /auth/sign-out returns: confirmation that the session is revoked (AC-007)."""
+
+    detail: str = "Signed out."
