@@ -133,6 +133,8 @@ export default function Screen() {
   const [deleteError, setDeleteError] = React.useState(null);
   const [linkToken, setLinkToken] = React.useState(null);
   const [linkState, setLinkState] = React.useState("loading");
+  const [closeState, setCloseState] = React.useState("idle");
+  const [closeError, setCloseError] = React.useState(null);
 
   React.useEffect(() => {
     let alive = true;
@@ -146,6 +148,7 @@ export default function Screen() {
         }
         setLinkToken(data.linkToken);
         setLinkState("ready");
+        setClosed(Boolean(data.rsvpsClosed));
       })
       .catch(() => {
         if (alive) setLinkState("error");
@@ -154,6 +157,33 @@ export default function Screen() {
       alive = false;
     };
   }, []);
+
+  const toggleRsvps = () => {
+    setCloseState("working");
+    setCloseError(null);
+    const nextClosed = !closed;
+    api
+      .POST("/events/{event_id}/close", {
+        params: { path: { event_id: EVENT.id } },
+        body: { rsvpsClosed: nextClosed },
+      })
+      .then(({ data, error, response }) => {
+        setCloseState("idle");
+        if (error || !data) {
+          setCloseError(
+            response && response.status === 400
+              ? "RSVPs cannot be reopened because the event has already started."
+              : "That did not save. Try again.",
+          );
+          return;
+        }
+        setClosed(Boolean(data.rsvpsClosed));
+      })
+      .catch(() => {
+        setCloseState("idle");
+        setCloseError("That did not save. Try again.");
+      });
+  };
 
   const publicLink = linkToken ? PUBLIC_LINK_BASE + linkToken : null;
 
@@ -433,13 +463,25 @@ export default function Screen() {
                   ? "Guests opening the link see “RSVPs are closed”. No new or changed answers are taken."
                   : "Guests can answer and can change their answer by using the same email again."}
               </p>
+              {closeError ? (
+                <p aria-live="polite" className="mt-2 text-[13px]" style={{ color: accent }}>
+                  {closeError}
+                </p>
+              ) : null}
             </div>
             <Button
               variant={closed ? "default" : "outline"}
-              onClick={() => setClosed(!closed)}
+              onClick={toggleRsvps}
+              disabled={closeState === "working"}
               className="shrink-0"
             >
-              {closed ? "Reopen RSVPs" : "Close RSVPs"}
+              {closed
+                ? closeState === "working"
+                  ? "Reopening…"
+                  : "Reopen RSVPs"
+                : closeState === "working"
+                  ? "Closing…"
+                  : "Close RSVPs"}
             </Button>
           </Keyline>
         </section>

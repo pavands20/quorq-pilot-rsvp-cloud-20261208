@@ -1,36 +1,25 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
 
 import React from "react";
+import { useSearchParams } from "react-router-dom";
 
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { formatEventDateLong } from "@/lib/timezone";
+import { api } from "@/api/client";
 
-const { Button, Input, Label, Select } = UI;
+const { Button, Input, Label } = UI;
 
 const { Check, AlertCircle } = Icons;
 
-// Public Event & RSVP -- guest view reached only through the shared link.
-// States: open, at capacity, closed (start time passed), link not found, loading, load error.
-
-const EVENT = {
-  link_token: "k7m2p9xq4t8vzr3nb6ws",
-  title: "Harbour Rowing Club: winter season launch",
-  description:
-    "Boats go in the water at 7 pm sharp, so come early if you need a hand with the trailer. Bring a towel, a change of clothes and something for the shared table. The shed bar is cash only. If you are new to the club, find Tane at the door and he will put you with a crew.",
-  location: "Shed 3, Princes Wharf, 147 Quay Street, Auckland",
-  start: "2027-01-16T05:30:00Z",
-  timezone: "Pacific/Auckland",
-};
-
-// Already answered on this event. Never rendered: used only to decide update vs. new entry.
-const ANSWERED_EMAILS = [
-  "mira.tolhurst@harbourrow.nz",
-  "j.okafor@fastmail.nz",
-  "ruth.vailea@kiwimail.nz",
-];
+// Public Event & RSVP -- guest view reached only through the shared link (US-012). The
+// link token comes from the page's own URL (?token=...): there is no session here, and
+// nothing is shown until GET /public/events/{link_token} answers (AC-033). An unknown
+// or deleted link (404) and any other failure to load are kept as distinct states
+// (AC-035): "not found" never reads as a transient error, and never as a blank or
+// half-built page.
 
 const RESPONSES = [
   { value: "yes", label: "Yes" },
@@ -38,16 +27,6 @@ const RESPONSES = [
   { value: "maybe", label: "Maybe" },
 ];
 
-const MODES = [
-  { value: "open", label: "RSVPs open" },
-  { value: "full", label: "At capacity" },
-  { value: "closed", label: "RSVPs closed (started)" },
-  { value: "notfound", label: "Link not found" },
-  { value: "loading", label: "Loading" },
-  { value: "error", label: "Could not load" },
-];
-
-const ANSWERED_AT = "8 December 2026 at 9:42 am NZDT";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function SpecRow({ term, children }) {
@@ -94,20 +73,50 @@ function Notice({ title, children, tone }) {
 
 export default function Screen() {
   const navigate = useNavigate();
-  const [mode, setMode] = React.useState("open");
+  const [searchParams] = useSearchParams();
+  const linkToken = searchParams.get("token");
+
+  // status: "loading" | "notfound" | "error" | "ready"
+  const [status, setStatus] = React.useState(linkToken ? "loading" : "notfound");
+  const [event, setEvent] = React.useState(null);
+
+  const load = React.useCallback(() => {
+    if (!linkToken) {
+      setStatus("notfound");
+      return undefined;
+    }
+    let alive = true;
+    setStatus("loading");
+    api
+      .GET("/public/events/{link_token}", { params: { path: { link_token: linkToken } } })
+      .then(({ data, error, response }) => {
+        if (!alive) return;
+        if (error || !data) {
+          setStatus(response && response.status === 404 ? "notfound" : "error");
+          return;
+        }
+        setEvent(data);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (alive) setStatus("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [linkToken]);
+
+  React.useEffect(() => load(), [load]);
+
   const [form, setForm] = React.useState({ name: "", email: "", response: "", extra_guests: "0" });
   const [errors, setErrors] = React.useState({});
   const [formError, setFormError] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState(null);
-  const timer = React.useRef(null);
 
-  React.useEffect(() => () => clearTimeout(timer.current), []);
-
-  const { dateLong, time, tzName, weekday, day, monthYear } = formatEventDateLong(
-    EVENT.start,
-    EVENT.timezone,
-  );
+  const { dateLong, time, tzName, weekday, day, monthYear } = event
+    ? formatEventDateLong(event.start, event.timezone)
+    : { dateLong: "", time: "", tzName: "", weekday: "", day: "", monthYear: "" };
 
   const sharp = { borderRadius: brand.radius };
   const inputStyle = {
@@ -124,7 +133,7 @@ export default function Screen() {
     setFormError(null);
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const next = {};
     if (!form.name.trim()) next.name = "Tell us the name to put on the list.";
@@ -147,26 +156,43 @@ export default function Screen() {
       });
       return;
     }
+
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const responseValue = form.response === "yes" ? "Yes" : form.response === "no" ? "No" : "Maybe";
+    // AC-038: extra guests apply only to Yes, so anything else is sent as zero.
+    const extraGuests = form.response === "yes" ? Number(form.extra_guests) : 0;
+
     setBusy(true);
-    timer.current = setTimeout(() => {
-      setBusy(false);
-      if (form.response === "yes" && mode === "full") {
-        setFormError({
-          title: "This event is full",
-          body: "Every place is taken, so Yes cannot be accepted. No and Maybe still go through, and the organiser will see them.",
-          tone: "accent",
-        });
+    try {
+      const { data, error, response } = await api.POST("/public/events/{link_token}/rsvp", {
+        params: { path: { link_token: linkToken } },
+        body: { name, email, response: responseValue, extraGuests },
+      });
+      if (error || !data) {
+        let body = "Something went wrong sending your answer. Please try again.";
+        if (response && response.status === 403) {
+          body = "RSVPs are closed because the event has started.";
+        } else if (response && response.status === 409) {
+          body = "This event is full.";
+        }
+        setFormError({ title: "Your answer was not saved", body });
         return;
       }
-      const email = form.email.trim().toLowerCase();
       setResult({
-        name: form.name.trim(),
-        email: form.email.trim(),
+        name: data.name,
+        email: data.email,
         response: form.response,
-        extra_guests: form.response === "yes" ? Number(form.extra_guests) : 0,
-        updated: ANSWERED_EMAILS.indexOf(email) !== -1,
+        extra_guests: data.extraGuests,
       });
-    }, 650);
+    } catch {
+      setFormError({
+        title: "Your answer was not saved",
+        body: "Something went wrong sending your answer. Please try again.",
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const chosen = RESPONSES.find((r) => r.value === (result ? result.response : form.response));
@@ -186,8 +212,8 @@ export default function Screen() {
     `}</style>
   );
 
-  // ---------- link not found ----------
-  if (mode === "notfound") {
+  // ---------- link not found (AC-035) ----------
+  if (status === "notfound") {
     return (
       <div
         className="min-h-full px-5 py-12 sm:px-8"
@@ -216,9 +242,6 @@ export default function Screen() {
             Paste the full link from the message you were sent, or ask the organiser to send it
             again.
           </p>
-          <div className="mt-8">
-            <PreviewControl mode={mode} setMode={setMode} />
-          </div>
         </div>
       </div>
     );
@@ -239,14 +262,14 @@ export default function Screen() {
           className="mt-3 max-w-3xl text-[30px] font-bold leading-[1.1] tracking-tight sm:text-[40px]"
           style={{ fontFamily: brand.fontHeading, color: brand.primaryColor }}
         >
-          {mode === "loading" ? "Opening the invitation" : EVENT.title}
+          {status === "loading" || status === "error" ? "Opening the invitation" : event.title}
         </h1>
         <p className="mt-3 max-w-xl text-[15px] leading-6" style={{ color: brand.neutralColor }}>
           Answer in under a minute. No account, no password.
         </p>
         <div className="mt-6 border-t-2" style={{ borderColor: brand.primaryColor }} />
 
-        {mode === "loading" ? (
+        {status === "loading" ? (
           <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]" aria-busy="true">
             <div className="space-y-4">
               <div
@@ -270,7 +293,7 @@ export default function Screen() {
             />
             <p className="sr-only">Loading the event details.</p>
           </div>
-        ) : mode === "error" ? (
+        ) : status === "error" ? (
           <div className="mt-8 max-w-xl">
             <Notice title="The event details did not load" tone="accent">
               The connection dropped before the organiser's page came back. Your answer has not been
@@ -283,14 +306,14 @@ export default function Screen() {
                 color: brand.backgroundColor,
                 ...sharp,
               }}
-              onClick={() => setMode("open")}
+              onClick={() => load()}
             >
               Try loading again
             </Button>
           </div>
         ) : (
           <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_380px] lg:gap-14">
-            {/* ---------- details ---------- */}
+            {/* ---------- details (AC-033, AC-034) ---------- */}
             <section aria-labelledby="details-heading">
               <h2 id="details-heading" className="sr-only">
                 Event details
@@ -332,7 +355,7 @@ export default function Screen() {
                     {time}
                   </span>
                   <span className="mt-1 text-[12px]" style={{ color: brand.neutralColor }}>
-                    {EVENT.timezone} ({tzName})
+                    {event.timezone} ({tzName})
                   </span>
                 </div>
               </div>
@@ -347,7 +370,7 @@ export default function Screen() {
                   </SpecRow>
                 </div>
                 <div style={{ borderBottom: "1px solid rgba(17,17,17,0.14)" }}>
-                  <SpecRow term="Where">{EVENT.location}</SpecRow>
+                  <SpecRow term="Where">{event.location}</SpecRow>
                 </div>
               </dl>
 
@@ -361,7 +384,7 @@ export default function Screen() {
                 className="mt-3 max-w-prose text-[15px] leading-7"
                 style={{ color: brand.primaryColor }}
               >
-                {EVENT.description}
+                {event.description}
               </p>
 
               <div
@@ -384,14 +407,14 @@ export default function Screen() {
                   className="text-[20px] font-bold tracking-tight"
                   style={{ fontFamily: brand.fontHeading, color: brand.primaryColor }}
                 >
-                  {mode === "closed" ? "RSVPs are closed" : result ? "Answer saved" : "Your answer"}
+                  {!event.rsvpOpen ? "RSVPs are closed" : result ? "Answer saved" : "Your answer"}
                 </h2>
 
-                {mode === "closed" ? (
-                  <div className="mt-4 space-y-4">
+                {!event.rsvpOpen ? (
+                  <div className="mt-4 space-y-4" data-testid="rsvp-closed-notice">
                     <p className="text-[15px] leading-7" style={{ color: brand.neutralColor }}>
-                      Answers closed when the event started, {time} {tzName} on {dateLong}. Nothing
-                      new can be added or changed here.
+                      The organiser is not accepting new or updated answers right now. Nothing new
+                      can be added or changed here.
                     </p>
                     <div
                       className="border-l-[3px] py-2 pl-3"
@@ -412,24 +435,17 @@ export default function Screen() {
                         aria-hidden="true"
                       />
                       <p className="text-[15px] leading-7" style={{ color: brand.primaryColor }}>
-                        {result.updated
-                          ? "We updated the answer already saved for " + result.email + "."
-                          : "Thanks " +
-                            result.name.split(" ")[0] +
-                            ". The organiser has your answer."}
+                        {"Thanks " + result.name.split(" ")[0] + ". The organiser has your answer."}
                       </p>
                     </div>
                     <dl className="border-t-2 pt-1" style={{ borderColor: brand.primaryColor }}>
                       <div style={{ borderBottom: "1px solid rgba(17,17,17,0.14)" }}>
                         <SpecRow term="Response">{chosen ? chosen.label : ""}</SpecRow>
                       </div>
-                      <div style={{ borderBottom: "1px solid rgba(17,17,17,0.14)" }}>
-                        <SpecRow term="Extra guests">
-                          {result.extra_guests}
-                          {result.response !== "yes" ? " (counted only on a Yes)" : ""}
-                        </SpecRow>
-                      </div>
-                      <SpecRow term="Answered">{ANSWERED_AT}</SpecRow>
+                      <SpecRow term="Extra guests">
+                        {result.extra_guests}
+                        {result.response !== "yes" ? " (counted only on a Yes)" : ""}
+                      </SpecRow>
                     </dl>
                     <p className="text-[13px] leading-6" style={{ color: brand.neutralColor }}>
                       Changed your plans? Answer again with {result.email} and this entry is
@@ -452,12 +468,6 @@ export default function Screen() {
                   </div>
                 ) : (
                   <form className="mt-4 space-y-5" onSubmit={submit} noValidate>
-                    {mode === "full" ? (
-                      <Notice title="This event is full" tone="accent">
-                        Yes answers are no longer accepted. No and Maybe still reach the organiser.
-                      </Notice>
-                    ) : null}
-
                     {formError ? (
                       <Notice title={formError.title} tone={formError.tone}>
                         {formError.body}
@@ -661,42 +671,6 @@ export default function Screen() {
             </section>
           </div>
         )}
-
-        <div className="mt-14">
-          <PreviewControl mode={mode} setMode={setMode} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PreviewControl({ mode, setMode }) {
-  return (
-    <div className="border-t-2 pt-4" style={{ borderColor: "rgba(17,17,17,0.14)" }}>
-      <Label
-        htmlFor="preview-state"
-        className="text-[11px] font-bold uppercase tracking-[0.16em]"
-        style={{ color: brand.neutralColor }}
-      >
-        Preview state
-      </Label>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Select
-          id="preview-state"
-          value={mode}
-          onChange={(e) => setMode(e.target.value)}
-          options={MODES.map((m) => ({ value: m.value, label: m.label }))}
-          className="ob-field h-10 w-56 px-2 text-sm"
-          style={{
-            borderWidth: 2,
-            borderColor: brand.primaryColor,
-            borderRadius: brand.radius,
-            color: brand.primaryColor,
-          }}
-        />
-        <span className="text-[13px]" style={{ color: brand.neutralColor }}>
-          Demo control. Guests never see this row.
-        </span>
       </div>
     </div>
   );

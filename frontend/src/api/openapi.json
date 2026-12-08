@@ -225,7 +225,7 @@
           "Events"
         ],
         "summary": "List Events",
-        "description": "The signed-in organiser's own events, upcoming first then past (AC-011).",
+        "description": "The signed-in organiser's own events, upcoming first then past, each with\nYes/No/Maybe counts (AC-030, AC-031), or the empty list when the organiser owns\nnone (AC-032).\n\nUpcoming events (start time not yet reached) are sorted soonest first; past events\nfollow, most recently started first, so the whole list reads as \"what is coming up,\nthen what has already happened\".",
         "operationId": "list_events_events_get",
         "responses": {
           "200": {
@@ -234,7 +234,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/EventRead"
+                    "$ref": "#/components/schemas/MyEventRead"
                   },
                   "type": "array",
                   "title": "Response List Events Events Get"
@@ -697,6 +697,9 @@
               }
             }
           },
+          "404": {
+            "description": "Event not found."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -733,7 +736,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RsvpCreate"
+                "$ref": "#/components/schemas/PublicRsvpRequest"
               }
             }
           }
@@ -749,18 +752,14 @@
               }
             }
           },
+          "404": {
+            "description": "Event not found."
+          },
           "403": {
             "description": "RSVPs are closed because the event has started."
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Name is required. / A valid email is required. / Extra guests must be between 0 and 5."
           }
         }
       }
@@ -878,6 +877,9 @@
               {
                 "type": "string",
                 "format": "date-time"
+              },
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1039,6 +1041,9 @@
                 "format": "date-time"
               },
               {
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -1134,6 +1139,51 @@
         "title": "MeResponse",
         "description": "What GET /me returns when the session is valid: the signed-in organiser, resolved\nfor the SPA on load (AC-010). A session that is expired, signed out or belongs to a\nremoved account never reaches this model: it is refused with SESSION_INVALID instead."
       },
+      "MyEventRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "yesCount": {
+            "type": "integer",
+            "title": "Yescount",
+            "default": 0
+          },
+          "noCount": {
+            "type": "integer",
+            "title": "Nocount",
+            "default": 0
+          },
+          "maybeCount": {
+            "type": "integer",
+            "title": "Maybecount",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "start",
+          "timezone"
+        ],
+        "title": "MyEventRead",
+        "description": "GET /events: one of the signed-in organiser's own events, as the events list\nshows it (AC-030). Lists upcoming events first and past events after them\n(AC-031), and is the empty list when the organiser owns no events (AC-032).\nCarries only what the list needs: date, title and the Yes/No/Maybe counts: no\ndescription, capacity or link token, which the single-event view already covers."
+      },
       "PublicEventRead": {
         "properties": {
           "title": {
@@ -1185,6 +1235,42 @@
         ],
         "title": "PublicEventRead",
         "description": "GET /public/events/{link_token}: what a guest sees. No names, emails or\nheadcount (US-005): just enough to decide whether to answer."
+      },
+      "PublicRsvpRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "Yes",
+              "No",
+              "Maybe"
+            ],
+            "title": "Response"
+          },
+          "extraGuests": {
+            "type": "integer",
+            "title": "Extraguests",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "response"
+        ],
+        "title": "PublicRsvpRequest",
+        "description": "POST /public/events/{link_token}/rsvp body.\n\n`name` must be present and not blank, and `email` a valid format (AC-037):\nPydantic's own presence and `EmailStr` checks return the field-level 422 a guest\nneeds before the handler ever runs. `extra_guests` only matters for a Yes answer\n(AC-038, AC-039): a No or Maybe submission has it zeroed here regardless of what\nwas sent, since extra guests apply only to Yes and never need to be refused for a\nresponse that is about to ignore them; a Yes submission outside 0-5 is refused\nwith a clear range message."
       },
       "RsvpCreate": {
         "properties": {

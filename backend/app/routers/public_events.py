@@ -15,10 +15,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
-from app.errors import EVENT_RSVP_CLOSED_STARTED
+from app.errors import (
+    EVENT_NOT_FOUND,
+    EVENT_RSVP_CLOSED_STARTED,
+    RSVP_EXTRA_GUESTS_RANGE,
+    RSVP_INVALID_EMAIL,
+    RSVP_NAME_REQUIRED,
+)
 from app.models import Event
 from app.routers.events import _rsvp_read, record_rsvp
-from app.schemas_events import PublicEventRead, RsvpCreate, RsvpRead
+from app.schemas_events import PublicEventRead, RsvpRead
+from app.schemas_rsvp import PublicRsvpRequest
 
 router = APIRouter(prefix="/public/events", tags=["Public"])
 
@@ -26,11 +33,16 @@ router = APIRouter(prefix="/public/events", tags=["Public"])
 def _find_event(db: DbSession, link_token: str) -> Event:
     event = db.scalars(select(Event).where(Event.link_token == link_token)).first()
     if event is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found.")
+        raise HTTPException(EVENT_NOT_FOUND.status_code, EVENT_NOT_FOUND.message)
     return event
 
 
-@router.get("/{link_token}")
+@router.get(
+    "/{link_token}",
+    responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
+    },
+)
 def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)]) -> PublicEventRead:
     event = _find_event(db, link_token)
     return PublicEventRead(
@@ -47,14 +59,21 @@ def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)])
     "/{link_token}/rsvp",
     status_code=status.HTTP_201_CREATED,
     responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
         EVENT_RSVP_CLOSED_STARTED.status_code: {
             "description": EVENT_RSVP_CLOSED_STARTED.message,
+        },
+        RSVP_NAME_REQUIRED.status_code: {
+            "description": (
+                f"{RSVP_NAME_REQUIRED.message} / {RSVP_INVALID_EMAIL.message} / "
+                f"{RSVP_EXTRA_GUESTS_RANGE.message}"
+            ),
         },
     },
 )
 def submit_public_rsvp(
     link_token: str,
-    body: RsvpCreate,
+    body: PublicRsvpRequest,
     db: Annotated[DbSession, Depends(get_db)],
 ) -> RsvpRead:
     event = _find_event(db, link_token)

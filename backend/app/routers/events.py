@@ -44,9 +44,11 @@ from app.schemas_events import (
     EventCreate,
     EventRead,
     EventUpdate,
+    MyEventRead,
     RsvpCreate,
     RsvpRead,
 )
+from app.schemas_rsvp import PublicRsvpRequest
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -224,7 +226,7 @@ def owned_event(db: DbSession, organiser: User, event_id: str) -> Event:
     return event
 
 
-def record_rsvp(db: DbSession, event: Event, body: RsvpCreate) -> Rsvp:
+def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpRequest) -> Rsvp:
     """Records `body` as a guest's answer to `event` (FR-5..FR-7): updates the guest's
     earlier answer in place when the same email answers again (FR-6), zeroes extra
     guests for anything but Yes, and refuses a Yes that would push the headcount past
@@ -235,7 +237,7 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate) -> Rsvp:
             EVENT_RSVP_CLOSED_STARTED.status_code, EVENT_RSVP_CLOSED_STARTED.message
         )
     if event.rsvps_closed:
-        raise HTTPException(status.HTTP_410_GONE, "RSVPs are closed for this event.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "RSVPs are closed for this event.")
 
     existing = db.scalars(
         select(Rsvp).where(Rsvp.event_id == event.id, Rsvp.email == body.email)
@@ -278,12 +280,44 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate) -> Rsvp:
 def list_events(
     organiser: Annotated[User, Depends(current_organiser)],
     db: Annotated[DbSession, Depends(get_db)],
-) -> list[EventRead]:
-    """The signed-in organiser's own events, upcoming first then past (AC-011)."""
-    events = db.scalars(
-        select(Event).where(Event.organiser_id == organiser.id).order_by(Event.start_at)
-    ).all()
-    return [_event_read(event) for event in events]
+) -> list[MyEventRead]:
+    """The signed-in organiser's own events, upcoming first then past, each with
+    Yes/No/Maybe counts (AC-030, AC-031), or the empty list when the organiser owns
+    none (AC-032).
+
+    Upcoming events (start time not yet reached) are sorted soonest first; past events
+    follow, most recently started first, so the whole list reads as "what is coming up,
+    then what has already happened".
+    """
+    events = db.scalars(select(Event).where(Event.organiser_id == organiser.id)).all()
+    now = datetime.now(UTC)
+    upcoming = sorted((e for e in events if e.start_at > now), key=lambda e: e.start_at)
+    past = sorted((e for e in events if e.start_at <= now), key=lambda e: e.start_at, reverse=True)
+    ordered = upcoming + past
+
+    counts: dict[str, dict[str, int]] = {}
+    if ordered:
+        rows = db.scalars(
+            select(Rsvp).where(Rsvp.event_id.in_([event.id for event in ordered]))
+        ).all()
+        for rsvp in rows:
+            bucket = counts.setdefault(rsvp.event_id, {"Yes": 0, "No": 0, "Maybe": 0})
+            if rsvp.response in bucket:
+                bucket[rsvp.response] += 1
+
+    return [
+        MyEventRead(
+            id=event.id,
+            title=event.title,
+            start=event.start_at,
+            timezone=event.timezone,
+            link_token=event.link_token,
+            yes_count=counts.get(event.id, {}).get("Yes", 0),
+            no_count=counts.get(event.id, {}).get("No", 0),
+            maybe_count=counts.get(event.id, {}).get("Maybe", 0),
+        )
+        for event in ordered
+    ]
 
 
 @router.post(

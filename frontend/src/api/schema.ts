@@ -115,7 +115,13 @@ export interface paths {
         };
         /**
          * List Events
-         * @description The signed-in organiser's own events, upcoming first then past (AC-011).
+         * @description The signed-in organiser's own events, upcoming first then past, each with
+         *     Yes/No/Maybe counts (AC-030, AC-031), or the empty list when the organiser owns
+         *     none (AC-032).
+         *
+         *     Upcoming events (start time not yet reached) are sorted soonest first; past events
+         *     follow, most recently started first, so the whole list reads as "what is coming up,
+         *     then what has already happened".
          */
         get: operations["list_events_events_get"];
         put?: never;
@@ -406,6 +412,42 @@ export interface components {
             email: string;
         };
         /**
+         * MyEventRead
+         * @description GET /events: one of the signed-in organiser's own events, as the events list
+         *     shows it (AC-030). Lists upcoming events first and past events after them
+         *     (AC-031), and is the empty list when the organiser owns no events (AC-032).
+         *     Carries only what the list needs: date, title and the Yes/No/Maybe counts: no
+         *     description, capacity or link token, which the single-event view already covers.
+         */
+        MyEventRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Yescount
+             * @default 0
+             */
+            yesCount: number;
+            /**
+             * Nocount
+             * @default 0
+             */
+            noCount: number;
+            /**
+             * Maybecount
+             * @default 0
+             */
+            maybeCount: number;
+        };
+        /**
          * PublicEventRead
          * @description GET /public/events/{link_token}: what a guest sees. No names, emails or
          *     headcount (US-005): just enough to decide whether to answer.
@@ -429,6 +471,37 @@ export interface components {
              * @default true
              */
             rsvpOpen: boolean;
+        };
+        /**
+         * PublicRsvpRequest
+         * @description POST /public/events/{link_token}/rsvp body.
+         *
+         *     `name` must be present and not blank, and `email` a valid format (AC-037):
+         *     Pydantic's own presence and `EmailStr` checks return the field-level 422 a guest
+         *     needs before the handler ever runs. `extra_guests` only matters for a Yes answer
+         *     (AC-038, AC-039): a No or Maybe submission has it zeroed here regardless of what
+         *     was sent, since extra guests apply only to Yes and never need to be refused for a
+         *     response that is about to ignore them; a Yes submission outside 0-5 is refused
+         *     with a clear range message.
+         */
+        PublicRsvpRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Response
+             * @enum {string}
+             */
+            response: "Yes" | "No" | "Maybe";
+            /**
+             * Extraguests
+             * @default 0
+             */
+            extraGuests: number;
         };
         /**
          * RsvpCreate
@@ -751,7 +824,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EventRead"][];
+                    "application/json": components["schemas"]["MyEventRead"][];
                 };
             };
         };
@@ -1073,6 +1146,13 @@ export interface operations {
                     "application/json": components["schemas"]["PublicEventRead"];
                 };
             };
+            /** @description Event not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1095,7 +1175,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RsvpCreate"];
+                "application/json": components["schemas"]["PublicRsvpRequest"];
             };
         };
         responses: {
@@ -1115,14 +1195,19 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Event not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Name is required. / A valid email is required. / Extra guests must be between 0 and 5. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
