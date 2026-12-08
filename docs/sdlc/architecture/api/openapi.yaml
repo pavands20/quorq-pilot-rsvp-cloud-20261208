@@ -2,6 +2,366 @@
 openapi: 3.1.0
 info:
   title: Event RSVP Cloud
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/sign-in:
+    post:
+      summary: Verify credentials and start a server-side session; generic error on
+        mismatch without revealing whether the email exists
+      description: Verify credentials and start a server-side session; generic error
+        on mismatch without revealing whether the email exists.
+      operationId: post_auth_sign_in
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: '{token, organiser:{id,email}}'
+  /auth/sign-out:
+    post:
+      summary: Revoke the current session token on the server.
+      description: Revoke the current session token on the server.
+      operationId: post_auth_sign_out
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (none)
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/sign-up:
+    post:
+      summary: Create an organiser account (email, password min 8). Refuses duplicate
+        email and invalid format with clear messages, the
+      description: Create an organiser account (email, password min 8). Refuses duplicate
+        email and invalid format with clear messages, then signs in.
+      operationId: post_auth_sign_up
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: '{token, organiser:{id,email}}'
+  /events:
+    get:
+      summary: List the signed-in organiser's own events, upcoming first then past,
+        each with Yes/No/Maybe counts.
+      description: List the signed-in organiser's own events, upcoming first then
+        past, each with Yes/No/Maybe counts.
+      operationId: get_events
+      parameters: []
+      responses:
+        '200':
+          description: '[{id,title,start_at,timezone,counts:{yes,no,maybe}}]'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create an event; validates lengths, future start in chosen timezone,
+        capacity 1-1000; assigns a hard-to-guess link_token
+      description: Create an event; validates lengths, future start in chosen timezone,
+        capacity 1-1000; assigns a hard-to-guess link_token.
+      operationId: post_events
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{title,description?,location,start_at,timezone,capacity?}'
+      responses:
+        '200':
+          description: '{id,...,public_link}'
+      security:
+      - bearerAuth: []
+  /events/{id}:
+    get:
+      summary: Get one of the organiser's own events for editing; refused if not owned.
+      description: Get one of the organiser's own events for editing; refused if not
+        owned.
+      operationId: get_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{event}'
+      security:
+      - bearerAuth: []
+    put:
+      summary: Edit any field of an owned event with the same rules; invalid changes
+        rejected keeping prior value.
+      description: Edit any field of an owned event with the same rules; invalid changes
+        rejected keeping prior value.
+      operationId: put_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{title,description?,location,start_at,timezone,capacity?}'
+      responses:
+        '200':
+          description: '{event}'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete an owned event and cascade-remove its RSVPs; link no longer
+        resolves.
+      description: Delete an owned event and cascade-remove its RSVPs; link no longer
+        resolves.
+      operationId: delete_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /events/{id}/close:
+    post:
+      summary: Close or reopen RSVPs (reopen only while start time has not passed).
+      description: Close or reopen RSVPs (reopen only while start time has not passed).
+      operationId: post_events_id_close
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{rsvps_closed:boolean}'
+      responses:
+        '200':
+          description: '{event}'
+      security:
+      - bearerAuth: []
+  /events/{id}/rsvps:
+    get:
+      summary: Guest list for an owned event (name, email, response, extra_guests,
+        answered_at) with headcount; optional response filte
+      description: Guest list for an owned event (name, email, response, extra_guests,
+        answered_at) with headcount; optional response filter.
+      operationId: get_events_id_rsvps
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{headcount, rsvps:[...]}'
+      security:
+      - bearerAuth: []
+  /events/{id}/rsvps.csv:
+    get:
+      summary: Download the owned event's guest list as CSV (header row only when
+        no RSVPs).
+      description: Download the owned event's guest list as CSV (header row only when
+        no RSVPs).
+      operationId: get_events_id_rsvps_csv
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: text/csv attachment
+      security:
+      - bearerAuth: []
+  /me:
+    get:
+      summary: Resolve the current session for the SPA on load; 401 if expired, signed
+        out or account removed.
+      description: Resolve the current session for the SPA on load; 401 if expired,
+        signed out or account removed.
+      operationId: get_me
+      parameters: []
+      responses:
+        '200':
+          description: '{organiser:{id,email}}'
+      security:
+      - bearerAuth: []
+  /public/events/{link_token}:
+    get:
+      summary: 'Public event page data: title, date, start time in event timezone,
+        location, description, and RSVP open/closed status. N'
+      description: 'Public event page data: title, date, start time in event timezone,
+        location, description, and RSVP open/closed status. No names, emails or headcount.
+        404 ''event not found'' for unknown/deleted links.'
+      operationId: get_public_events_link_token
+      parameters:
+      - name: link_token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{title,start_at,timezone,location,description,rsvp_open}'
+  /public/events/{link_token}/rsvp:
+    post:
+      summary: Submit or update an RSVP by email; enforces valid email, extras 0-5
+        for Yes (zeroed for No/Maybe), capacity ('This event
+      description: Submit or update an RSVP by email; enforces valid email, extras
+        0-5 for Yes (zeroed for No/Maybe), capacity ('This event is full'), and closed/past-start
+        refusal.
+      operationId: post_public_events_link_token_rsvp
+      parameters:
+      - name: link_token
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{name,email,response,extra_guests}'
+      responses:
+        '200':
+          description: '{status:''recorded''} or 409 full / 410 closed'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    organisers:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - created_at
+    events:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organiser_id:
+          type: string
+          format: uuid
+        link_token:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        start_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        capacity:
+          type: integer
+        rsvps_closed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - organiser_id
+      - link_token
+      - title
+      - location
+      - start_at
+      - timezone
+      - rsvps_closed
+      - created_at
+    rsvps:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        response:
+          type: string
+        extra_guests:
+          type: string
+        answered_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - event_id
+      - name
+      - email
+      - response
+      - extra_guests
+      - answered_at
+    sessions:
+      type: object
+      properties:
+        token:
+          type: string
+        organiser_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - token
+      - organiser_id
+      - created_at
+      - expires_at

@@ -7,7 +7,11 @@ Pushes to `main` run `.github/workflows/deploy.yml`, which builds the API image 
 <!-- sdlc:auto:end how-it-deploys -->
 
 <!-- sdlc:auto:start environments -->
-_No environments recorded._
+| Name | Service | Runtime | Scaling | Environment |
+|---|---|---|---|---|
+| Web SPA | S3 + CloudFront static hosting | React 19 static build | CDN-served, no app scaling needed | dev |
+| RSVP API | Small container/instance (ECS Fargate or EC2) | FastAPI 0.115 on Python / Uvicorn | Single small task for demo scale | dev |
+| Database | Amazon RDS for PostgreSQL | PostgreSQL 16 | Single small managed instance | dev |
 <!-- sdlc:auto:end environments -->
 
 <!-- sdlc:auto:start live -->
@@ -15,5 +19,12 @@ _Not deployed yet._
 <!-- sdlc:auto:end live -->
 
 <!-- sdlc:auto:start topology -->
-_No deployment topology recorded._
+```mermaid
+graph LR
+  n_Web_SPA["Web SPA<br/>S3 + CloudFront static hosting"]
+  n_RSVP_API["RSVP API<br/>Small container/instance (ECS Fargate or EC2)"]
+  n_Database["Database<br/>Amazon RDS for PostgreSQL"]
+  n_Web_SPA -->|"HTTPS"| n_RSVP_API
+  n_RSVP_API -->|"PostgreSQL/TLS"| n_Database
+```
 <!-- sdlc:auto:end topology -->
