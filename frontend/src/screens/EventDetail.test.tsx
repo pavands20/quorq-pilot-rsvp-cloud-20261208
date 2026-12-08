@@ -172,6 +172,115 @@ describe("Event Dashboard", () => {
     ).toBeInTheDocument();
   });
 
+  it("[AC-046] closes RSVPs and shows the closed message after confirming", async () => {
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: false,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: true,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /RSVPs are open/ })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Close RSVPs" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /RSVPs are closed/ })).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Reopen RSVPs" })).toBeInTheDocument();
+  });
+
+  it("[AC-047] reopens RSVPs and shows the form-available message again", async () => {
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: true,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: false,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /RSVPs are closed/ })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Reopen RSVPs" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /RSVPs are open/ })).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText(
+        "Guests can answer and can change their answer by using the same email again.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-047] shows a message when reopening is refused because the event has started", async () => {
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: true,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+    mockFetchOnce(400, {
+      detail: "RSVPs cannot be reopened because the start time has already passed.",
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /RSVPs are closed/ })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Reopen RSVPs" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("RSVPs cannot be reopened because the event has already started."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Reopen RSVPs" })).toBeInTheDocument();
+  });
+
   it("[AC-029] surfaces a refusal when the event is owned by another organiser", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
     mockFetchOnce(404, { detail: "Event not found." });

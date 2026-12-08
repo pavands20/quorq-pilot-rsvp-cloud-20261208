@@ -411,10 +411,10 @@ export default function Screen() {
                 </h2>
 
                 {!event.rsvpOpen ? (
-                  <div className="mt-4 space-y-4">
+                  <div className="mt-4 space-y-4" data-testid="rsvp-closed-notice">
                     <p className="text-[15px] leading-7" style={{ color: brand.neutralColor }}>
-                      Answers closed when the event started, {time} {tzName} on {dateLong}. Nothing
-                      new can be added or changed here.
+                      The organiser is not accepting new or updated answers right now. Nothing new
+                      can be added or changed here.
                     </p>
                     <div
                       className="border-l-[3px] py-2 pl-3"

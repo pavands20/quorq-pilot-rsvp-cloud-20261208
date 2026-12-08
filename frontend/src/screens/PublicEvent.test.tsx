@@ -218,4 +218,24 @@ describe("Public Event & RSVP", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
   });
+
+  it("[AC-046] shows 'RSVPs are closed' and hides the RSVP form when the organiser has closed RSVPs", async () => {
+    mockFetchOnce(200, { ...EVENT, rsvpOpen: false });
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "RSVPs are closed" })).toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send my answer" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-047] shows the RSVP form again once RSVPs are reopened before the event starts", async () => {
+    mockFetchOnce(200, { ...EVENT, rsvpOpen: true });
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+    expect(screen.queryByText("RSVPs are closed")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send my answer" })).toBeInTheDocument();
+  });
 });
