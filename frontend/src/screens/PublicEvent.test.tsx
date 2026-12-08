@@ -368,4 +368,37 @@ describe("Public Event & RSVP", () => {
     expect(screen.queryByText("RSVPs are closed")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send my answer" })).toBeInTheDocument();
   });
+
+  it("[AC-048] shows 'RSVPs are closed' and no answer form once the event's start time has passed", async () => {
+    mockFetchOnce(200, { ...EVENT, start: "2020-01-16T05:30:00Z", rsvpOpen: false });
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "RSVPs are closed" })).toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send my answer" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-049] refuses a submission because RSVPs are closed once the event's start time has passed", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Morgan Wu" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "morgan.wu@example.com" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    mockFetchOnce(403, { detail: "RSVPs are closed because the event has started." });
+    fireEvent.click(screen.getByRole("button", { name: "Send my answer" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("RSVPs are closed because the event has started."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("heading", { name: "Answer saved" })).not.toBeInTheDocument();
+  });
 });
