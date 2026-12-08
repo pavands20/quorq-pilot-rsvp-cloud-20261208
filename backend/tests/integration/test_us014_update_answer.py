@@ -45,8 +45,9 @@ def test_tc111_resubmitting_rsvp_with_same_email_updates_existing_entry(
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    matching = [r for r in list_response.json() if r["email"] == "bob@example.com"]
-    assert len(matching) == 1, list_response.json()
+    guests = list_response.json()["guests"]
+    matching = [r for r in guests if r["email"] == "bob@example.com"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "Yes"
     assert stored["extraGuests"] == 2
@@ -71,8 +72,9 @@ def test_tc111_resubmitting_rsvp_with_same_email_updates_existing_entry(
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    matching = [r for r in list_response.json() if r["email"] == "bob@example.com"]
-    assert len(matching) == 1, list_response.json()
+    guests = list_response.json()["guests"]
+    matching = [r for r in guests if r["email"] == "bob@example.com"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "No"
     assert stored["extraGuests"] == 0
@@ -113,7 +115,7 @@ def test_tc113_submitting_rsvp_with_new_email_creates_separate_entry(
 
     list_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert list_response.status_code == 200, list_response.text
-    rsvps = list_response.json()
+    rsvps = list_response.json()["guests"]
 
     alice_matching = [r for r in rsvps if r["email"] == "alice@example.com"]
     assert len(alice_matching) == 1, rsvps

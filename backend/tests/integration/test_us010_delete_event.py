@@ -102,10 +102,12 @@ def test_tc077_cancelling_deletion_leaves_the_event_and_rsvps_unchanged(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    rsvps = rsvps_response.json()
-    assert len(rsvps) == 2
-    names = {r["name"] for r in rsvps}
+    guest_list = rsvps_response.json()
+    guests = guest_list["guests"]
+    assert len(guests) == 2
+    names = {g["name"] for g in guests}
     assert names == {"Carol", "Dave"}
+    assert guest_list["headcount"] == 1
 
 
 def test_tc079_deleting_another_organisers_event_is_refused(

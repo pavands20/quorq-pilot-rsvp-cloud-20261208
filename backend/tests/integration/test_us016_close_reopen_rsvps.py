@@ -79,8 +79,9 @@ def test_tc123_closing_rsvps_blocks_public_status_and_submissions(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    matching = [r for r in rsvps_response.json() if r["email"] == "alice@example.com"]
-    assert len(matching) == 1, rsvps_response.json()
+    guests = rsvps_response.json()["guests"]
+    matching = [r for r in guests if r["email"] == "alice@example.com"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "Yes"
     assert stored["extraGuests"] == 1
@@ -120,8 +121,9 @@ def test_tc125_reopening_rsvps_before_start_time_allows_new_answers(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    matching = [r for r in rsvps_response.json() if r["email"] == "carol@example.com"]
-    assert len(matching) == 1, rsvps_response.json()
+    guests = rsvps_response.json()["guests"]
+    matching = [r for r in guests if r["email"] == "carol@example.com"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "Yes"
     assert stored["extraGuests"] == 2

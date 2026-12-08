@@ -62,7 +62,9 @@ def test_tc157_public_event_page_shows_closed_status_after_start_time_passes(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    assert rsvps_response.json() == []
+    rsvps_body = rsvps_response.json()
+    assert rsvps_body["guests"] == []
+    assert rsvps_body["headcount"] == 0
 
 
 def test_tc159_submitting_a_new_rsvp_after_start_time_is_refused(

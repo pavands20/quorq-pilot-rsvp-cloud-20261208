@@ -56,14 +56,16 @@ def test_tc168_new_yes_refused_when_event_is_full(auth_client: TestClient) -> No
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    rsvps = rsvps_response.json()
-    emails = {r["email"] for r in rsvps}
+    guest_list = rsvps_response.json()
+    guests = guest_list["guests"]
+    emails = {r["email"] for r in guests}
     assert "bob@example.com" not in emails
 
-    matching = [r for r in rsvps if r["email"] == "alice@example.com"]
-    assert len(matching) == 1, rsvps
+    matching = [r for r in guests if r["email"] == "alice@example.com"]
+    assert len(matching) == 1, guests
     assert matching[0]["response"] == "Yes"
     assert matching[0]["extraGuests"] == 1
+    assert guest_list["headcount"] == 2
 
 
 def test_tc170_no_answer_accepted_when_event_is_full(auth_client: TestClient) -> None:
@@ -97,8 +99,9 @@ def test_tc170_no_answer_accepted_when_event_is_full(auth_client: TestClient) ->
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    matching = [r for r in rsvps_response.json() if r["email"] == "carol@example.com"]
-    assert len(matching) == 1, rsvps_response.json()
+    guests = rsvps_response.json()["guests"]
+    matching = [r for r in guests if r["email"] == "carol@example.com"]
+    assert len(matching) == 1, guests
     stored = matching[0]
     assert stored["response"] == "No"
     assert stored["answeredAt"]
@@ -145,8 +148,9 @@ def test_tc172_yes_answers_never_refused_when_event_has_no_capacity(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    matching = [r for r in rsvps_response.json() if r["email"] == "dave@example.com"]
-    assert len(matching) == 1, rsvps_response.json()
+    guest_list = rsvps_response.json()["guests"]
+    matching = [r for r in guest_list if r["email"] == "dave@example.com"]
+    assert len(matching) == 1, guest_list
     stored = matching[0]
     assert stored["response"] == "Yes"
     assert stored["extraGuests"] == 3
@@ -211,13 +215,16 @@ def test_tc174_changing_yes_to_no_frees_capacity_for_a_later_yes(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    rsvps = rsvps_response.json()
+    rsvps_body = rsvps_response.json()
+    guests = rsvps_body["guests"]
 
-    erin_matching = [r for r in rsvps if r["email"] == "erin@example.com"]
-    assert len(erin_matching) == 1, rsvps
+    erin_matching = [r for r in guests if r["email"] == "erin@example.com"]
+    assert len(erin_matching) == 1, guests
     assert erin_matching[0]["response"] == "No"
 
-    frank_matching = [r for r in rsvps if r["email"] == "frank@example.com"]
-    assert len(frank_matching) == 1, rsvps
+    frank_matching = [r for r in guests if r["email"] == "frank@example.com"]
+    assert len(frank_matching) == 1, guests
     assert frank_matching[0]["response"] == "Yes"
     assert frank_matching[0]["extraGuests"] == 0
+
+    assert rsvps_body["headcount"] == 1, rsvps_body

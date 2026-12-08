@@ -117,7 +117,7 @@ def test_tc117_public_endpoint_hides_guest_names_emails_and_headcount(
     # The existing RSVPs are unaffected by the public read.
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    rsvps = rsvps_response.json()
+    rsvps = rsvps_response.json()["guests"]
     assert len(rsvps) == 3
     names = {r["name"] for r in rsvps}
     assert names == {"Alice", "Bob", "Carol"}
