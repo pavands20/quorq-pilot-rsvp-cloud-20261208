@@ -219,6 +219,552 @@
         ]
       }
     },
+    "/events": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "List Events",
+        "description": "The signed-in organiser's own events, upcoming first then past (AC-011).",
+        "operationId": "list_events_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Events Events Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Create Event",
+        "operationId": "create_event_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Title is required. / Location is required. / Date and start time are required. / Timezone is required. / Start time must be in the future. / Capacity must be a whole number from 1 to 1000. / Title must be at most 120 characters. / Location must be at most 200 characters. / Description must be at most 2000 characters."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/events/{event_id}": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Get Event",
+        "operationId": "get_event_events__event_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Update Event",
+        "operationId": "update_event_events__event_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Title is required. / Location is required. / Date and start time are required. / Timezone is required. / Start time must be in the future. / Capacity must be a whole number from 1 to 1000. / Title must be at most 120 characters. / Location must be at most 200 characters. / Description must be at most 2000 characters."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Delete Event",
+        "description": "Deletes an event the signed-in organiser owns, cascading its RSVPs (AC-027), and\nrefuses the request exactly like a 404 for an event owned by someone else (AC-029),\nsame as every other `owned_event` route here.",
+        "operationId": "delete_event_events__event_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteEventResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/{event_id}/close": {
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Close Event",
+        "operationId": "close_event_events__event_id__close_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CloseEventRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RSVPs cannot be reopened because the start time has already passed."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/{event_id}/rsvps": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "List Rsvps",
+        "operationId": "list_rsvps_events__event_id__rsvps_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RsvpRead"
+                  },
+                  "title": "Response List Rsvps Events  Event Id  Rsvps Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Submit Rsvp Directly",
+        "description": "Records an RSVP by the real event id, with no session (FR-5): what a guest's\npublic link ultimately does, reachable directly without going through the link.",
+        "operationId": "submit_rsvp_directly_events__event_id__rsvps_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RsvpCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RsvpRead"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RSVPs are closed because the event has started."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/{event_id}/rsvps.csv": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Download Rsvps Csv",
+        "operationId": "download_rsvps_csv_events__event_id__rsvps_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/events/{link_token}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Get Public Event",
+        "operationId": "get_public_event_public_events__link_token__get",
+        "parameters": [
+          {
+            "name": "link_token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Link Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicEventRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/events/{link_token}/rsvp": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Submit Public Rsvp",
+        "operationId": "submit_public_rsvp_public_events__link_token__rsvp_post",
+        "parameters": [
+          {
+            "name": "link_token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Link Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RsvpCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RsvpRead"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RSVPs are closed because the event has started."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -245,6 +791,18 @@
   },
   "components": {
     "schemas": {
+      "CloseEventRequest": {
+        "properties": {
+          "rsvpsClosed": {
+            "type": "boolean",
+            "title": "Rsvpsclosed",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "CloseEventRequest",
+        "description": "POST /events/{id}/close body. Optional: no body at all means \"close\"."
+      },
       "CurrentUser": {
         "properties": {
           "id": {
@@ -267,6 +825,251 @@
           "role"
         ],
         "title": "CurrentUser"
+      },
+      "DeleteEventResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": "Event deleted."
+          }
+        },
+        "type": "object",
+        "title": "DeleteEventResponse",
+        "description": "What DELETE /events/{id} returns once the event and its RSVPs are gone (AC-027)."
+      },
+      "EventCreate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          }
+        },
+        "type": "object",
+        "title": "EventCreate",
+        "description": "POST /events body (AC-014).\n\nTitle, location, start and timezone are required and description and capacity are\noptional, but none of them is constrained here with a Pydantic `Field`: a missing or\nout-of-range value here would fail with a generic 422 before the handler ever saw\nit (US-006.1's own validation step), so every field stays loosely typed and the\nhandler checks presence, length, the future-start rule and the capacity range\nitself, returning the exact 400 and message AC-015..AC-018 ask for. `capacity`\naccepts `int | float | str` so a fractional or non-numeric value reaches the\nhandler as given, rather than being coerced or rejected by Pydantic first."
+      },
+      "EventRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "rsvpsClosed": {
+            "type": "boolean",
+            "title": "Rsvpsclosed",
+            "default": false
+          },
+          "linkToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linktoken"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "start",
+          "timezone"
+        ],
+        "title": "EventRead",
+        "description": "An event as the organiser (or, for `link_token`, a guest) sees it. No billing,\npayment, ticket, recurring, multi-organiser or calendar field exists here (AC-067,\nAC-068). `link_token` is a distinct, high-entropy identifier generated for the\nevent's public link (AC-021, AC-022): it is not the event's own id, is not derived\nfrom it or from any other field, and cannot feasibly be guessed or enumerated."
+      },
+      "EventUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          }
+        },
+        "type": "object",
+        "title": "EventUpdate",
+        "description": "PUT /events/{id} body. Every field is optional: only the fields present are\nchanged, everything else keeps its prior value."
       },
       "HTTPValidationError": {
         "properties": {
@@ -330,6 +1133,127 @@
         ],
         "title": "MeResponse",
         "description": "What GET /me returns when the session is valid: the signed-in organiser, resolved\nfor the SPA on load (AC-010). A session that is expired, signed out or belongs to a\nremoved account never reaches this model: it is refused with SESSION_INVALID instead."
+      },
+      "PublicEventRead": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "rsvpOpen": {
+            "type": "boolean",
+            "title": "Rsvpopen",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "start",
+          "timezone"
+        ],
+        "title": "PublicEventRead",
+        "description": "GET /public/events/{link_token}: what a guest sees. No names, emails or\nheadcount (US-005): just enough to decide whether to answer."
+      },
+      "RsvpCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "extraGuests": {
+            "type": "integer",
+            "title": "Extraguests",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "response"
+        ],
+        "title": "RsvpCreate",
+        "description": "POST .../rsvps and POST /public/events/{link_token}/rsvp body."
+      },
+      "RsvpRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "extraGuests": {
+            "type": "integer",
+            "title": "Extraguests",
+            "default": 0
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Answeredat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "response",
+          "answeredAt"
+        ],
+        "title": "RsvpRead",
+        "description": "A guest's answer, as the organiser's guest list shows it."
       },
       "SignInRequest": {
         "properties": {

@@ -7,6 +7,13 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
+import { formatEventDateLong } from "@/lib/timezone";
+import { api } from "@/api/client";
+
+// The public link shown here (AC-021) is the event's own `linkToken`, fetched through
+// the generated client's GET /events/{event_id}: a distinct, high-entropy value the
+// backend generates (AC-022), never derived from the event's id or any other field.
+const PUBLIC_LINK_BASE = "rsvp.cloud/e/";
 
 const { Button, Select, Badge, Stat, Empty } = UI;
 
@@ -15,9 +22,7 @@ const { Search, Check, FileText, Trash, Edit, Download, ArrowLeft } = Icons;
 const EVENT = {
   id: "evt_4821",
   title: "Ashgrove FC end of season dinner",
-  date: "Saturday 19 December 2026",
-  time: "19:30",
-  tzLabel: "GMT",
+  start: "2026-12-19T19:30:00Z",
   timezone: "Europe/London",
   location: "The Old Fire Station, 42 Bridge Street, Leeds",
   capacity: 60,
@@ -115,6 +120,8 @@ export default function Screen() {
   const accent = brand.accentColor;
   const muted = brand.neutralColor;
 
+  const { dateLong, time, tzName } = formatEventDateLong(EVENT.start, EVENT.timezone);
+
   const [closed, setClosed] = React.useState(false);
   const [copy, setCopy] = React.useState("idle");
   const [exportState, setExportState] = React.useState("idle");
@@ -122,6 +129,33 @@ export default function Screen() {
   const [syncedAt, setSyncedAt] = React.useState("08 Dec, 09:41");
   const [confirming, setConfirming] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState(null);
+  const [linkToken, setLinkToken] = React.useState(null);
+  const [linkState, setLinkState] = React.useState("loading");
+
+  React.useEffect(() => {
+    let alive = true;
+    api
+      .GET("/events/{event_id}", { params: { path: { event_id: EVENT.id } } })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error || !data || !data.linkToken) {
+          setLinkState("error");
+          return;
+        }
+        setLinkToken(data.linkToken);
+        setLinkState("ready");
+      })
+      .catch(() => {
+        if (alive) setLinkState("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const publicLink = linkToken ? PUBLIC_LINK_BASE + linkToken : null;
 
   const timers = React.useRef([]);
   const cancelRef = React.useRef(null);
@@ -144,13 +178,35 @@ export default function Screen() {
 
   const closeDialog = () => {
     setConfirming(false);
+    setDeleteError(null);
     later(() => {
       if (deleteRef.current) deleteRef.current.focus();
     }, 0);
   };
 
+  const confirmDelete = () => {
+    setDeleting(true);
+    setDeleteError(null);
+    api
+      .DELETE("/events/{event_id}", { params: { path: { event_id: EVENT.id } } })
+      .then(({ error }) => {
+        setDeleting(false);
+        if (error) {
+          setDeleteError("This event could not be deleted. It may belong to another organiser.");
+          return;
+        }
+        setConfirming(false);
+        setDeleted(true);
+      })
+      .catch(() => {
+        setDeleting(false);
+        setDeleteError("This event could not be deleted. It may belong to another organiser.");
+      });
+  };
+
   const copyLink = () => {
-    const text = "https://" + EVENT.link;
+    if (!publicLink) return;
+    const text = "https://" + publicLink;
     try {
       const w = navigator.clipboard && navigator.clipboard.writeText(text);
       if (w && w.then) {
@@ -252,7 +308,7 @@ export default function Screen() {
             </h1>
             <p className="mt-3 text-[15px] leading-[1.5]" style={{ color: muted }}>
               <span style={{ fontVariantNumeric: "tabular-nums", color: ink }}>
-                {EVENT.date}, {EVENT.time} {EVENT.tzLabel}
+                {dateLong}, {time} {tzName}
               </span>
               <span className="mx-2" aria-hidden="true">
                 /
@@ -301,13 +357,18 @@ export default function Screen() {
               className="break-all text-[15px] tracking-[0.01em]"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {EVENT.link}
+              {linkState === "loading"
+                ? "Loading your public link…"
+                : linkState === "error"
+                  ? "Your public link could not be loaded."
+                  : publicLink}
             </code>
             <button
               type="button"
               onClick={copyLink}
+              disabled={linkState !== "ready"}
               className={
-                "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors duration-150 hover:bg-white " +
+                "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors duration-150 hover:bg-white disabled:opacity-40 " +
                 focusRing
               }
               style={{
@@ -317,7 +378,7 @@ export default function Screen() {
                 borderRadius: brand.radius,
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.color = ink;
+                if (linkState === "ready") e.currentTarget.style.color = ink;
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "#ffffff";
@@ -334,13 +395,15 @@ export default function Screen() {
           <p
             aria-live="polite"
             className="mt-2 text-[13px]"
-            style={{ color: copy === "error" ? accent : muted }}
+            style={{ color: copy === "error" || linkState === "error" ? accent : muted }}
           >
-            {copy === "error"
-              ? "The browser blocked copying. Select the link above and copy it by hand."
-              : copy === "done"
-                ? "Link copied. Anyone with it can answer; nobody can guess it."
-                : "Share this with your guests. They answer without an account."}
+            {linkState === "error"
+              ? "The link could not be loaded. Reload the page to try again."
+              : copy === "error"
+                ? "The browser blocked copying. Select the link above and copy it by hand."
+                : copy === "done"
+                  ? "Link copied. Anyone with it can answer; nobody can guess it."
+                  : "Share this with your guests. They answer without an account."}
           </p>
         </section>
 
@@ -515,18 +578,21 @@ export default function Screen() {
               good, and the public link stops working. Export the CSV first if you need the guest
               list.
             </p>
+            {deleteError ? (
+              <p aria-live="polite" className="mt-3 text-[13px]" style={{ color: accent }}>
+                {deleteError}
+              </p>
+            ) : null}
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button ref={cancelRef} variant="outline" onClick={closeDialog}>
                 Keep event
               </Button>
               <button
                 type="button"
-                onClick={() => {
-                  setConfirming(false);
-                  setDeleted(true);
-                }}
+                onClick={confirmDelete}
+                disabled={deleting}
                 className={
-                  "inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-sm font-semibold text-white " +
+                  "inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-sm font-semibold text-white disabled:opacity-60 " +
                   focusRing
                 }
                 style={{
@@ -536,7 +602,8 @@ export default function Screen() {
                   borderRadius: brand.radius,
                 }}
               >
-                <Trash size={14} aria-hidden="true" /> Delete event and RSVPs
+                <Trash size={14} aria-hidden="true" />
+                {deleting ? "Deleting…" : "Delete event and RSVPs"}
               </button>
             </div>
           </div>

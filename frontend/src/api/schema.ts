@@ -106,6 +106,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description The signed-in organiser's own events, upcoming first then past (AC-011).
+         */
+        get: operations["list_events_events_get"];
+        put?: never;
+        /** Create Event */
+        post: operations["create_event_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Event */
+        get: operations["get_event_events__event_id__get"];
+        /** Update Event */
+        put: operations["update_event_events__event_id__put"];
+        post?: never;
+        /**
+         * Delete Event
+         * @description Deletes an event the signed-in organiser owns, cascading its RSVPs (AC-027), and
+         *     refuses the request exactly like a 404 for an event owned by someone else (AC-029),
+         *     same as every other `owned_event` route here.
+         */
+        delete: operations["delete_event_events__event_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Event */
+        post: operations["close_event_events__event_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}/rsvps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rsvps */
+        get: operations["list_rsvps_events__event_id__rsvps_get"];
+        put?: never;
+        /**
+         * Submit Rsvp Directly
+         * @description Records an RSVP by the real event id, with no session (FR-5): what a guest's
+         *     public link ultimately does, reachable directly without going through the link.
+         */
+        post: operations["submit_rsvp_directly_events__event_id__rsvps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}/rsvps.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Rsvps Csv */
+        get: operations["download_rsvps_csv_events__event_id__rsvps_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{link_token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Public Event */
+        get: operations["get_public_event_public_events__link_token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{link_token}/rsvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Public Rsvp */
+        post: operations["submit_public_rsvp_public_events__link_token__rsvp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -130,6 +265,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * CloseEventRequest
+         * @description POST /events/{id}/close body. Optional: no body at all means "close".
+         */
+        CloseEventRequest: {
+            /**
+             * Rsvpsclosed
+             * @default true
+             */
+            rsvpsClosed: boolean;
+        };
         /** CurrentUser */
         CurrentUser: {
             /** Id */
@@ -138,6 +284,97 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * DeleteEventResponse
+         * @description What DELETE /events/{id} returns once the event and its RSVPs are gone (AC-027).
+         */
+        DeleteEventResponse: {
+            /**
+             * Detail
+             * @default Event deleted.
+             */
+            detail: string;
+        };
+        /**
+         * EventCreate
+         * @description POST /events body (AC-014).
+         *
+         *     Title, location, start and timezone are required and description and capacity are
+         *     optional, but none of them is constrained here with a Pydantic `Field`: a missing or
+         *     out-of-range value here would fail with a generic 422 before the handler ever saw
+         *     it (US-006.1's own validation step), so every field stays loosely typed and the
+         *     handler checks presence, length, the future-start rule and the capacity range
+         *     itself, returning the exact 400 and message AC-015..AC-018 ask for. `capacity`
+         *     accepts `int | float | str` so a fractional or non-numeric value reaches the
+         *     handler as given, rather than being coerced or rejected by Pydantic first.
+         */
+        EventCreate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start */
+            start?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Capacity */
+            capacity?: number | string | null;
+        };
+        /**
+         * EventRead
+         * @description An event as the organiser (or, for `link_token`, a guest) sees it. No billing,
+         *     payment, ticket, recurring, multi-organiser or calendar field exists here (AC-067,
+         *     AC-068). `link_token` is a distinct, high-entropy identifier generated for the
+         *     event's public link (AC-021, AC-022): it is not the event's own id, is not derived
+         *     from it or from any other field, and cannot feasibly be guessed or enumerated.
+         */
+        EventRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /** Location */
+            location?: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Timezone */
+            timezone: string;
+            /** Capacity */
+            capacity?: number | null;
+            /**
+             * Rsvpsclosed
+             * @default false
+             */
+            rsvpsClosed: boolean;
+            /** Linktoken */
+            linkToken?: string | null;
+        };
+        /**
+         * EventUpdate
+         * @description PUT /events/{id} body. Every field is optional: only the fields present are
+         *     changed, everything else keeps its prior value.
+         */
+        EventUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start */
+            start?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Capacity */
+            capacity?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -167,6 +404,72 @@ export interface components {
             id: string;
             /** Email */
             email: string;
+        };
+        /**
+         * PublicEventRead
+         * @description GET /public/events/{link_token}: what a guest sees. No names, emails or
+         *     headcount (US-005): just enough to decide whether to answer.
+         */
+        PublicEventRead: {
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Timezone */
+            timezone: string;
+            /** Location */
+            location?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Rsvpopen
+             * @default true
+             */
+            rsvpOpen: boolean;
+        };
+        /**
+         * RsvpCreate
+         * @description POST .../rsvps and POST /public/events/{link_token}/rsvp body.
+         */
+        RsvpCreate: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Response */
+            response: string;
+            /**
+             * Extraguests
+             * @default 0
+             */
+            extraGuests: number;
+        };
+        /**
+         * RsvpRead
+         * @description A guest's answer, as the organiser's guest list shows it.
+         */
+        RsvpRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Response */
+            response: string;
+            /**
+             * Extraguests
+             * @default 0
+             */
+            extraGuests: number;
+            /**
+             * Answeredat
+             * Format: date-time
+             */
+            answeredAt: string;
         };
         /**
          * SignInRequest
@@ -430,6 +733,396 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_events_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRead"][];
+                };
+            };
+        };
+    };
+    create_event_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRead"];
+                };
+            };
+            /** @description Title is required. / Location is required. / Date and start time are required. / Timezone is required. / Start time must be in the future. / Capacity must be a whole number from 1 to 1000. / Title must be at most 120 characters. / Location must be at most 200 characters. / Description must be at most 2000 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_event_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_event_events__event_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRead"];
+                };
+            };
+            /** @description Title is required. / Location is required. / Date and start time are required. / Timezone is required. / Start time must be in the future. / Capacity must be a whole number from 1 to 1000. / Title must be at most 120 characters. / Location must be at most 200 characters. / Description must be at most 2000 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_event_events__event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteEventResponse"];
+                };
+            };
+            /** @description Event not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_event_events__event_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CloseEventRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRead"];
+                };
+            };
+            /** @description RSVPs cannot be reopened because the start time has already passed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rsvps_events__event_id__rsvps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_rsvp_directly_events__event_id__rsvps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RsvpCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpRead"];
+                };
+            };
+            /** @description RSVPs are closed because the event has started. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_rsvps_csv_events__event_id__rsvps_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_public_event_public_events__link_token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicEventRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_public_rsvp_public_events__link_token__rsvp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RsvpCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpRead"];
+                };
+            };
+            /** @description RSVPs are closed because the event has started. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

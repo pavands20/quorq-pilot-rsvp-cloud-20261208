@@ -1,0 +1,198 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import Screen from "./EventDetail";
+
+// The generated client's createClient() captures `globalThis.fetch` once, at module
+// load (test-setup.ts's own stub, the 503 "No API in unit tests" response). Replacing
+// `globalThis.fetch` later in a test does not reach it, so a test that needs a
+// particular response queues one on that same captured mock instead.
+function mockFetchOnce(status: number, body: unknown) {
+  const fetchMock = globalThis.fetch as unknown as {
+    mockImplementationOnce: (fn: () => Promise<Response>) => void;
+  };
+  fetchMock.mockImplementationOnce(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      }),
+  );
+}
+
+describe("Event Dashboard", () => {
+  it("[AC-019] shows the event's date and start time in its chosen timezone", () => {
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Saturday 19 December 2026, 19:30 GMT")).toBeInTheDocument();
+    expect(
+      screen.getByText("Times shown in this event’s timezone, Europe/London."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-021] shows a loading state for the public link while it is fetched", () => {
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Loading your public link…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy link/ })).toBeDisabled();
+  });
+
+  it("[AC-021] shows the event's unique public link fetched through the generated client", async () => {
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: false,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("rsvp.cloud/e/7Kq3nV8xTbLm2Wd4")).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: /Copy link/ })).toBeEnabled();
+  });
+
+  it("[AC-021] lets the organiser copy the public link to the clipboard", async () => {
+    mockFetchOnce(200, {
+      id: "evt_4821",
+      title: "Ashgrove FC end of season dinner",
+      start: "2026-12-19T19:30:00Z",
+      timezone: "Europe/London",
+      rsvpsClosed: false,
+      linkToken: "7Kq3nV8xTbLm2Wd4",
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("rsvp.cloud/e/7Kq3nV8xTbLm2Wd4")).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Copy link/ }));
+
+    expect(writeText).toHaveBeenCalledWith("https://rsvp.cloud/e/7Kq3nV8xTbLm2Wd4");
+    await waitFor(() => expect(screen.getByText("Copied")).toBeInTheDocument());
+    expect(
+      screen.getByText("Link copied. Anyone with it can answer; nobody can guess it."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-021] shows an error message when the public link cannot be loaded", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Your public link could not be loaded.")).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText("The link could not be loaded. Reload the page to try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy link/ })).toBeDisabled();
+  });
+
+  it("[AC-026] asks for confirmation before deleting the event", () => {
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+
+    expect(screen.getByRole("dialog", { name: "Delete this event?" })).toBeInTheDocument();
+    expect(document.getElementById("del-body")?.textContent).toContain(
+      "and all 8 RSVPs are removed for good, and the public link stops working",
+    );
+  });
+
+  it("[AC-028] leaves the event unchanged when the organiser cancels", () => {
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep event" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ashgrove FC end of season dinner" }),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-027] deletes the event and its RSVPs on confirm, and the link no longer resolves", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { detail: "Event deleted." });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete event and RSVPs" }));
+
+    await waitFor(() => expect(screen.getByText("Event deleted")).toBeInTheDocument());
+    expect(
+      screen.getByText(/were removed\. The link no longer opens anything\./),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-029] surfaces a refusal when the event is owned by another organiser", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(404, { detail: "Event not found." });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete event and RSVPs" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("This event could not be deleted. It may belong to another organiser."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ashgrove FC end of season dinner" }),
+    ).toBeInTheDocument();
+  });
+});

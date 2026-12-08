@@ -47,9 +47,10 @@ class Session(Base):
 
 class Event(Base):
     """An organiser's event (FR-2..FR-4, FR-8): owned by one organiser, never another's
-    (AC-011). The event's own id doubles as its public link token (US-005): there is no
-    separate shareable value, so a guest's link and an organiser's event id are the same
-    string and either resolves the same row.
+    (AC-011). `link_token` is a separate, high-entropy identifier generated for the
+    event's public link (US-008, AC-021, AC-022): it is not the event's own id, is not
+    derived from it or from any other field, and is long and random enough that it
+    cannot feasibly be guessed or enumerated.
     """
 
     __tablename__ = "events"
@@ -65,6 +66,7 @@ class Event(Base):
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rsvps_closed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    link_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 

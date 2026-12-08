@@ -6,6 +6,7 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { formatEventDateLong } from "@/lib/timezone";
 
 const { Button, Input, Label, Select } = UI;
 
@@ -20,12 +21,8 @@ const EVENT = {
   description:
     "Boats go in the water at 7 pm sharp, so come early if you need a hand with the trailer. Bring a towel, a change of clothes and something for the shared table. The shed bar is cash only. If you are new to the club, find Tane at the door and he will put you with a crew.",
   location: "Shed 3, Princes Wharf, 147 Quay Street, Auckland",
-  dayName: "Saturday",
-  dayNum: "16",
-  monthYear: "January 2027",
-  dateLong: "Saturday 16 January 2027",
-  time: "6:30 pm",
-  timezone: "Pacific/Auckland (NZDT)",
+  start: "2027-01-16T05:30:00Z",
+  timezone: "Pacific/Auckland",
 };
 
 // Already answered on this event. Never rendered: used only to decide update vs. new entry.
@@ -106,6 +103,11 @@ export default function Screen() {
   const timer = React.useRef(null);
 
   React.useEffect(() => () => clearTimeout(timer.current), []);
+
+  const { dateLong, time, tzName, weekday, day, monthYear } = formatEventDateLong(
+    EVENT.start,
+    EVENT.timezone,
+  );
 
   const sharp = { borderRadius: brand.radius };
   const inputStyle = {
@@ -307,13 +309,13 @@ export default function Screen() {
                     className="text-[11px] font-bold uppercase tracking-[0.18em]"
                     style={{ color: brand.backgroundColor }}
                   >
-                    {EVENT.dayName.slice(0, 3)}
+                    {weekday.slice(0, 3)}
                   </span>
                   <span
                     className="text-[44px] font-bold leading-none"
                     style={{ color: brand.backgroundColor, fontVariantNumeric: "tabular-nums" }}
                   >
-                    {EVENT.dayNum}
+                    {day}
                   </span>
                 </div>
                 <div className="flex flex-col justify-center px-4 py-4">
@@ -321,27 +323,27 @@ export default function Screen() {
                     className="text-[13px] font-bold uppercase tracking-[0.16em]"
                     style={{ color: brand.primaryColor }}
                   >
-                    {EVENT.monthYear}
+                    {monthYear}
                   </span>
                   <span
                     className="mt-1 text-[20px] font-bold"
                     style={{ color: brand.primaryColor, fontVariantNumeric: "tabular-nums" }}
                   >
-                    {EVENT.time}
+                    {time}
                   </span>
                   <span className="mt-1 text-[12px]" style={{ color: brand.neutralColor }}>
-                    {EVENT.timezone}
+                    {EVENT.timezone} ({tzName})
                   </span>
                 </div>
               </div>
 
               <dl className="mt-8 border-t-2" style={{ borderColor: brand.primaryColor }}>
                 <div style={{ borderBottom: "1px solid rgba(17,17,17,0.14)" }}>
-                  <SpecRow term="Date">{EVENT.dateLong}</SpecRow>
+                  <SpecRow term="Date">{dateLong}</SpecRow>
                 </div>
                 <div style={{ borderBottom: "1px solid rgba(17,17,17,0.14)" }}>
                   <SpecRow term="Starts">
-                    {EVENT.time}, {EVENT.timezone}
+                    {time}, {tzName}
                   </SpecRow>
                 </div>
                 <div style={{ borderBottom: "1px solid rgba(17,17,17,0.14)" }}>
@@ -388,8 +390,8 @@ export default function Screen() {
                 {mode === "closed" ? (
                   <div className="mt-4 space-y-4">
                     <p className="text-[15px] leading-7" style={{ color: brand.neutralColor }}>
-                      Answers closed when the event started, {EVENT.time} {EVENT.timezone} on{" "}
-                      {EVENT.dateLong}. Nothing new can be added or changed here.
+                      Answers closed when the event started, {time} {tzName} on {dateLong}. Nothing
+                      new can be added or changed here.
                     </p>
                     <div
                       className="border-l-[3px] py-2 pl-3"
