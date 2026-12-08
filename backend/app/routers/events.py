@@ -227,6 +227,18 @@ def owned_event(db: DbSession, organiser: User, event_id: str) -> Event:
     return event
 
 
+def _normalize_response(value: str) -> str:
+    """`value` as one of the canonical "Yes"/"No"/"Maybe" answers (FR-6, AC-050): the
+    organiser-facing direct-intake route (`RsvpCreate`) accepts any casing (its field is
+    a plain `str`, unlike the public route's case-sensitive `Literal`), so every answer
+    is normalised to the same casing before it is stored or compared, keeping the
+    headcount and capacity checks (which compare against the literal "Yes") and the
+    guest-list filter correct regardless of how the answer was submitted.
+    """
+    canonical = {"yes": "Yes", "no": "No", "maybe": "Maybe"}
+    return canonical.get(value.strip().lower(), value)
+
+
 def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpRequest) -> Rsvp:
     """Records `body` as a guest's answer to `event` (FR-5..FR-7): updates the guest's
     earlier answer in place when the same email answers again (FR-6), zeroes extra
@@ -249,12 +261,13 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
     if event.rsvps_closed:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "RSVPs are closed for this event.")
 
+    response_value = _normalize_response(body.response)
     existing = db.scalars(
         select(Rsvp).where(Rsvp.event_id == event.id, Rsvp.email == body.email)
     ).first()
-    extra_guests = body.extra_guests if body.response == "Yes" else 0
+    extra_guests = body.extra_guests if response_value == "Yes" else 0
 
-    if body.response == "Yes" and event.capacity is not None:
+    if response_value == "Yes" and event.capacity is not None:
         others = db.scalars(
             select(Rsvp).where(Rsvp.event_id == event.id, Rsvp.response == "Yes")
         ).all()
@@ -267,7 +280,7 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
     now = datetime.now(UTC)
     if existing is not None:
         existing.name = body.name
-        existing.response = body.response
+        existing.response = response_value
         existing.extra_guests = extra_guests
         existing.answered_at = now
         rsvp = existing
@@ -277,7 +290,7 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate | PublicRsvpReques
             event_id=event.id,
             name=body.name,
             email=body.email,
-            response=body.response,
+            response=response_value,
             extra_guests=extra_guests,
             answered_at=now,
         )

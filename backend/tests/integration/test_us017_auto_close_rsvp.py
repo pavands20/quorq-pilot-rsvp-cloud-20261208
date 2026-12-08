@@ -89,7 +89,7 @@ def test_tc159_submitting_a_new_rsvp_after_start_time_is_refused(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    emails = {r["email"] for r in rsvps_response.json()}
+    emails = {r["email"] for r in rsvps_response.json()["guests"]}
     assert "rahul@example.com" not in emails
 
 
@@ -137,7 +137,7 @@ def test_tc160_updating_an_existing_rsvp_after_start_time_is_refused(
 
     rsvps_response = auth_client.get(f"/events/{event['id']}/rsvps")
     assert rsvps_response.status_code == 200, rsvps_response.text
-    matching = [r for r in rsvps_response.json() if r["email"] == "priya@example.com"]
+    matching = [r for r in rsvps_response.json()["guests"] if r["email"] == "priya@example.com"]
     assert len(matching) == 1, rsvps_response.json()
     stored = matching[0]
     assert stored["response"] == "Yes"
