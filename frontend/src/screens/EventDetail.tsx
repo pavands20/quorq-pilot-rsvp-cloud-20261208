@@ -129,6 +129,8 @@ export default function Screen() {
   const [syncedAt, setSyncedAt] = React.useState("08 Dec, 09:41");
   const [confirming, setConfirming] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState(null);
   const [linkToken, setLinkToken] = React.useState(null);
   const [linkState, setLinkState] = React.useState("loading");
 
@@ -176,9 +178,30 @@ export default function Screen() {
 
   const closeDialog = () => {
     setConfirming(false);
+    setDeleteError(null);
     later(() => {
       if (deleteRef.current) deleteRef.current.focus();
     }, 0);
+  };
+
+  const confirmDelete = () => {
+    setDeleting(true);
+    setDeleteError(null);
+    api
+      .DELETE("/events/{event_id}", { params: { path: { event_id: EVENT.id } } })
+      .then(({ error }) => {
+        setDeleting(false);
+        if (error) {
+          setDeleteError("This event could not be deleted. It may belong to another organiser.");
+          return;
+        }
+        setConfirming(false);
+        setDeleted(true);
+      })
+      .catch(() => {
+        setDeleting(false);
+        setDeleteError("This event could not be deleted. It may belong to another organiser.");
+      });
   };
 
   const copyLink = () => {
@@ -555,18 +578,21 @@ export default function Screen() {
               good, and the public link stops working. Export the CSV first if you need the guest
               list.
             </p>
+            {deleteError ? (
+              <p aria-live="polite" className="mt-3 text-[13px]" style={{ color: accent }}>
+                {deleteError}
+              </p>
+            ) : null}
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button ref={cancelRef} variant="outline" onClick={closeDialog}>
                 Keep event
               </Button>
               <button
                 type="button"
-                onClick={() => {
-                  setConfirming(false);
-                  setDeleted(true);
-                }}
+                onClick={confirmDelete}
+                disabled={deleting}
                 className={
-                  "inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-sm font-semibold text-white " +
+                  "inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-sm font-semibold text-white disabled:opacity-60 " +
                   focusRing
                 }
                 style={{
@@ -576,7 +602,8 @@ export default function Screen() {
                   borderRadius: brand.radius,
                 }}
               >
-                <Trash size={14} aria-hidden="true" /> Delete event and RSVPs
+                <Trash size={14} aria-hidden="true" />
+                {deleting ? "Deleting…" : "Delete event and RSVPs"}
               </button>
             </div>
           </div>

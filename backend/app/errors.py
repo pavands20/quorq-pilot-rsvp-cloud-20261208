@@ -77,3 +77,8 @@ EVENT_CANNOT_REOPEN_STARTED = ApiError(
 EVENT_RSVP_CLOSED_STARTED = ApiError(
     status.HTTP_403_FORBIDDEN, "RSVPs are closed because the event has started."
 )
+
+# GET/PUT/DELETE /events/{id} and its sub-routes (AC-011, AC-029): the event does not
+# exist, or exists but is owned by another organiser. One message and status for both,
+# so a caller can never tell an event that is not theirs from one that was never there.
+EVENT_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "Event not found.")

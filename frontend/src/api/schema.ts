@@ -139,7 +139,12 @@ export interface paths {
         /** Update Event */
         put: operations["update_event_events__event_id__put"];
         post?: never;
-        /** Delete Event */
+        /**
+         * Delete Event
+         * @description Deletes an event the signed-in organiser owns, cascading its RSVPs (AC-027), and
+         *     refuses the request exactly like a 404 for an event owned by someone else (AC-029),
+         *     same as every other `owned_event` route here.
+         */
         delete: operations["delete_event_events__event_id__delete"];
         options?: never;
         head?: never;
@@ -279,6 +284,17 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * DeleteEventResponse
+         * @description What DELETE /events/{id} returns once the event and its RSVPs are gone (AC-027).
+         */
+        DeleteEventResponse: {
+            /**
+             * Detail
+             * @default Event deleted.
+             */
+            detail: string;
         };
         /**
          * EventCreate
@@ -870,10 +886,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["DeleteEventResponse"];
                 };
+            };
+            /** @description Event not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

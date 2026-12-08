@@ -64,6 +64,12 @@ class EventRead(ApiModel):
     link_token: str | None = None
 
 
+class DeleteEventResponse(ApiModel):
+    """What DELETE /events/{id} returns once the event and its RSVPs are gone (AC-027)."""
+
+    detail: str = "Event deleted."
+
+
 class CloseEventRequest(ApiModel):
     """POST /events/{id}/close body. Optional: no body at all means "close"."""
 

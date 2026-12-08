@@ -406,6 +406,7 @@
           "Events"
         ],
         "summary": "Delete Event",
+        "description": "Deletes an event the signed-in organiser owns, cascading its RSVPs (AC-027), and\nrefuses the request exactly like a 404 for an event owned by someone else (AC-029),\nsame as every other `owned_event` route here.",
         "operationId": "delete_event_events__event_id__delete",
         "security": [
           {
@@ -429,14 +430,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Delete Event Events  Event Id  Delete"
+                  "$ref": "#/components/schemas/DeleteEventResponse"
                 }
               }
             }
+          },
+          "404": {
+            "description": "Event not found."
           },
           "422": {
             "description": "Validation Error",
@@ -825,6 +825,18 @@
           "role"
         ],
         "title": "CurrentUser"
+      },
+      "DeleteEventResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": "Event deleted."
+          }
+        },
+        "type": "object",
+        "title": "DeleteEventResponse",
+        "description": "What DELETE /events/{id} returns once the event and its RSVPs are gone (AC-027)."
       },
       "EventCreate": {
         "properties": {

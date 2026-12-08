@@ -27,6 +27,7 @@ from app.errors import (
     EVENT_DESCRIPTION_TOO_LONG,
     EVENT_LOCATION_REQUIRED,
     EVENT_LOCATION_TOO_LONG,
+    EVENT_NOT_FOUND,
     EVENT_RSVP_CLOSED_STARTED,
     EVENT_START_NOT_FUTURE,
     EVENT_START_REQUIRED,
@@ -39,6 +40,7 @@ from app.models import Event, Rsvp, User
 from app.routers import current_organiser
 from app.schemas_events import (
     CloseEventRequest,
+    DeleteEventResponse,
     EventCreate,
     EventRead,
     EventUpdate,
@@ -47,8 +49,6 @@ from app.schemas_events import (
 )
 
 router = APIRouter(prefix="/events", tags=["Events"])
-
-_EVENT_NOT_FOUND = "Event not found."
 
 
 def _required_text(value: str | None, error: ApiError) -> str:
@@ -196,7 +196,7 @@ def owned_event(db: DbSession, organiser: User, event_id: str) -> Event:
     """
     event = db.get(Event, event_id)
     if event is None or event.organiser_id != organiser.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, _EVENT_NOT_FOUND)
+        raise HTTPException(EVENT_NOT_FOUND.status_code, EVENT_NOT_FOUND.message)
     return event
 
 
@@ -359,16 +359,25 @@ def update_event(
     return _event_read(event)
 
 
-@router.delete("/{event_id}")
+@router.delete(
+    "/{event_id}",
+    responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
+    },
+)
 def delete_event(
     event_id: str,
     organiser: Annotated[User, Depends(current_organiser)],
     db: Annotated[DbSession, Depends(get_db)],
-) -> dict[str, str]:
+) -> DeleteEventResponse:
+    """Deletes an event the signed-in organiser owns, cascading its RSVPs (AC-027), and
+    refuses the request exactly like a 404 for an event owned by someone else (AC-029),
+    same as every other `owned_event` route here.
+    """
     event = owned_event(db, organiser, event_id)
     db.delete(event)
     db.commit()
-    return {"detail": "Event deleted."}
+    return DeleteEventResponse()
 
 
 @router.post(
@@ -452,5 +461,5 @@ def submit_rsvp_directly(
     """
     event = db.get(Event, event_id)
     if event is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, _EVENT_NOT_FOUND)
+        raise HTTPException(EVENT_NOT_FOUND.status_code, EVENT_NOT_FOUND.message)
     return _rsvp_read(record_rsvp(db, event, body))
