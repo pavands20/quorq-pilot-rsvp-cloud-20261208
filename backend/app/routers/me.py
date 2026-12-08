@@ -8,15 +8,14 @@ removed account, all refused the same way per AC-010) is implemented in a later 
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import APIRouter, Depends
 
 from app.errors import SESSION_INVALID
+from app.models import User
+from app.routers import current_organiser
 from app.schemas import MeResponse
 
 router = APIRouter(tags=["Auth"])
-
-_bearer = HTTPBearer(auto_error=False)
 
 
 @router.get(
@@ -28,7 +27,5 @@ _bearer = HTTPBearer(auto_error=False)
         },
     },
 )
-def me(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> MeResponse:
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Not implemented yet.")
+def me(organiser: Annotated[User, Depends(current_organiser)]) -> MeResponse:
+    return MeResponse(id=organiser.id, email=organiser.email)
