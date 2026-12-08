@@ -181,7 +181,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Rsvps */
+        /**
+         * List Rsvps
+         * @description The owning organiser's guest list (AC-050), refused exactly like a 404 for an
+         *     event owned by someone else (AC-051), same as every other `owned_event` route
+         *     here. `response`, when given, narrows `guests` to that answer only; `headcount`
+         *     always counts over every RSVP the event has, filter or not (AC-050).
+         */
         get: operations["list_rsvps_events__event_id__rsvps_get"];
         put?: never;
         /**
@@ -381,6 +387,29 @@ export interface components {
             timezone?: string | null;
             /** Capacity */
             capacity?: number | null;
+        };
+        /**
+         * GuestListRead
+         * @description GET /events/{id}/rsvps: the owning organiser's guest list (AC-050).
+         *
+         *     `guests` carries each guest's name, email, response, extra guests and answer
+         *     time (`RsvpRead`, app/schemas_events.py). `headcount` is the Yes answers plus
+         *     their extra guests, computed over the full guest list regardless of any
+         *     `response` filter applied to `guests`, so it always answers "how many are
+         *     coming" (AC-050). Empty `guests` and a `headcount` of 0 are valid (AC-052):
+         *     an event with no RSVPs yet, not an error.
+         */
+        GuestListRead: {
+            /**
+             * Guests
+             * @default []
+             */
+            guests: components["schemas"]["RsvpRead"][];
+            /**
+             * Headcount
+             * @default 0
+             */
+            headcount: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1026,7 +1055,9 @@ export interface operations {
     };
     list_rsvps_events__event_id__rsvps_get: {
         parameters: {
-            query?: never;
+            query?: {
+                response?: ("Yes" | "No" | "Maybe") | null;
+            };
             header?: never;
             path: {
                 event_id: string;
@@ -1041,8 +1072,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RsvpRead"][];
+                    "application/json": components["schemas"]["GuestListRead"];
                 };
+            };
+            /** @description Event not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -49,7 +49,7 @@ from app.schemas_events import (
     RsvpCreate,
     RsvpRead,
 )
-from app.schemas_rsvp import PublicRsvpRequest
+from app.schemas_rsvp import GuestListRead, PublicRsvpRequest, RsvpResponseValue
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -476,17 +476,33 @@ def close_event(
     return _event_read(event)
 
 
-@router.get("/{event_id}/rsvps")
+@router.get(
+    "/{event_id}/rsvps",
+    responses={
+        EVENT_NOT_FOUND.status_code: {"description": EVENT_NOT_FOUND.message},
+    },
+)
 def list_rsvps(
     event_id: str,
     organiser: Annotated[User, Depends(current_organiser)],
     db: Annotated[DbSession, Depends(get_db)],
-) -> list[RsvpRead]:
+    response: RsvpResponseValue | None = None,
+) -> GuestListRead:
+    """The owning organiser's guest list (AC-050), refused exactly like a 404 for an
+    event owned by someone else (AC-051), same as every other `owned_event` route
+    here. `response`, when given, narrows `guests` to that answer only; `headcount`
+    always counts over every RSVP the event has, filter or not (AC-050).
+    """
     event = owned_event(db, organiser, event_id)
     rsvps = db.scalars(
         select(Rsvp).where(Rsvp.event_id == event.id).order_by(Rsvp.answered_at)
     ).all()
-    return [_rsvp_read(rsvp) for rsvp in rsvps]
+    guests = [r for r in rsvps if response is None or r.response == response]
+    headcount = sum(r.extra_guests + 1 for r in rsvps if r.response == "Yes")
+    return GuestListRead(
+        guests=[_rsvp_read(r) for r in guests],
+        headcount=headcount,
+    )
 
 
 @router.get("/{event_id}/rsvps.csv")

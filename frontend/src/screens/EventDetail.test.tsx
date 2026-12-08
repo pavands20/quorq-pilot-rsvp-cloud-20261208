@@ -155,6 +155,7 @@ describe("Event Dashboard", () => {
 
   it("[AC-027] deletes the event and its RSVPs on confirm, and the link no longer resolves", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(200, { detail: "Event deleted." });
 
     render(
@@ -181,6 +182,7 @@ describe("Event Dashboard", () => {
       rsvpsClosed: false,
       linkToken: "7Kq3nV8xTbLm2Wd4",
     });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(200, {
       id: "evt_4821",
       title: "Ashgrove FC end of season dinner",
@@ -217,6 +219,7 @@ describe("Event Dashboard", () => {
       rsvpsClosed: true,
       linkToken: "7Kq3nV8xTbLm2Wd4",
     });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(200, {
       id: "evt_4821",
       title: "Ashgrove FC end of season dinner",
@@ -257,6 +260,7 @@ describe("Event Dashboard", () => {
       rsvpsClosed: true,
       linkToken: "7Kq3nV8xTbLm2Wd4",
     });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(400, {
       detail: "RSVPs cannot be reopened because the start time has already passed.",
     });
@@ -283,6 +287,7 @@ describe("Event Dashboard", () => {
 
   it("[AC-029] surfaces a refusal when the event is owned by another organiser", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
     mockFetchOnce(404, { detail: "Event not found." });
 
     render(
@@ -303,5 +308,65 @@ describe("Event Dashboard", () => {
     expect(
       screen.getByRole("heading", { name: "Ashgrove FC end of season dinner" }),
     ).toBeInTheDocument();
+  });
+
+  it("[AC-050] shows each guest's name, email, response, extra guests, answer time and the total headcount", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+        {
+          id: "r2",
+          name: "Tomas Beltran",
+          email: "t.beltran@correo.es",
+          response: "No",
+          extraGuests: 0,
+          answeredAt: "2026-12-04T17:22:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Marta Kowalczyk")).toBeInTheDocument());
+    expect(screen.getByText("marta.kowalczyk@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText("07 Dec, 12:36")).toBeInTheDocument();
+    expect(screen.getByText("Tomas Beltran")).toBeInTheDocument();
+    expect(screen.getByText("t.beltran@correo.es")).toBeInTheDocument();
+    expect(screen.getByText("2 answers")).toBeInTheDocument();
+    expect(screen.getByText("3 of 60")).toBeInTheDocument();
+  });
+
+  it("[AC-052] shows an empty state and a headcount of zero when the event has no RSVPs", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, { guests: [], headcount: 0 });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "Nobody has answered yet. Share the link above and answers will land here.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("0 of 60")).toBeInTheDocument();
+    expect(screen.getByText("0 answers")).toBeInTheDocument();
   });
 });
