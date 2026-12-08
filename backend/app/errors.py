@@ -38,3 +38,28 @@ INVALID_CREDENTIALS = ApiError(status.HTTP_401_UNAUTHORIZED, "Incorrect email or
 SESSION_INVALID = ApiError(
     status.HTTP_401_UNAUTHORIZED, "Session is invalid or expired. Sign in again."
 )
+
+# POST /events (AC-015): one of the four required fields was left empty.
+EVENT_TITLE_REQUIRED = ApiError(status.HTTP_400_BAD_REQUEST, "Title is required.")
+EVENT_LOCATION_REQUIRED = ApiError(status.HTTP_400_BAD_REQUEST, "Location is required.")
+EVENT_START_REQUIRED = ApiError(status.HTTP_400_BAD_REQUEST, "Date and start time are required.")
+EVENT_TIMEZONE_REQUIRED = ApiError(status.HTTP_400_BAD_REQUEST, "Timezone is required.")
+
+# POST /events (AC-016): the start time is not in the future relative to the chosen timezone.
+EVENT_START_NOT_FUTURE = ApiError(status.HTTP_400_BAD_REQUEST, "Start time must be in the future.")
+
+# POST /events (AC-017): capacity is not a whole number from 1 to 1000.
+EVENT_CAPACITY_INVALID = ApiError(
+    status.HTTP_400_BAD_REQUEST, "Capacity must be a whole number from 1 to 1000."
+)
+
+# POST /events (AC-018): title, location or description is over its character limit.
+EVENT_TITLE_TOO_LONG = ApiError(
+    status.HTTP_400_BAD_REQUEST, "Title must be at most 120 characters."
+)
+EVENT_LOCATION_TOO_LONG = ApiError(
+    status.HTTP_400_BAD_REQUEST, "Location must be at most 200 characters."
+)
+EVENT_DESCRIPTION_TOO_LONG = ApiError(
+    status.HTTP_400_BAD_REQUEST, "Description must be at most 2000 characters."
+)

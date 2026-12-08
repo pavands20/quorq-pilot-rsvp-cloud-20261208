@@ -12,6 +12,7 @@ import io
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
@@ -19,6 +20,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
+from app.errors import (
+    EVENT_CAPACITY_INVALID,
+    EVENT_DESCRIPTION_TOO_LONG,
+    EVENT_LOCATION_REQUIRED,
+    EVENT_LOCATION_TOO_LONG,
+    EVENT_START_NOT_FUTURE,
+    EVENT_START_REQUIRED,
+    EVENT_TIMEZONE_REQUIRED,
+    EVENT_TITLE_REQUIRED,
+    EVENT_TITLE_TOO_LONG,
+    ApiError,
+)
 from app.models import Event, Rsvp, User
 from app.routers import current_organiser
 from app.schemas_events import (
@@ -37,6 +50,95 @@ _EVENT_NOT_FOUND = "Event not found."
 
 def _as_aware(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _required_text(value: str | None, error: ApiError) -> str:
+    """A required string field (AC-015): refused when missing or blank."""
+    if value is None or not value.strip():
+        raise HTTPException(error.status_code, error.message)
+    return value
+
+
+def _validated_length(value: str | None, limit: int, error: ApiError) -> None:
+    """Refuses a string over its character limit (AC-018)."""
+    if value is not None and len(value) > limit:
+        raise HTTPException(error.status_code, error.message)
+
+
+def localize_start(start: datetime, timezone: str) -> datetime:
+    """`start` as an aware instant, read as wall-clock time in `timezone` when it
+    carries no offset of its own (AC-016). An unknown timezone name is refused the
+    same way as a missing one, since neither names a zone creation can proceed with.
+    """
+    try:
+        zone = ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise HTTPException(
+            EVENT_TIMEZONE_REQUIRED.status_code, EVENT_TIMEZONE_REQUIRED.message
+        ) from exc
+    if start.tzinfo is not None:
+        return start.astimezone(zone)
+    return start.replace(tzinfo=zone)
+
+
+def validate_capacity(value: int | float | str | None) -> int | None:
+    """`value` as a whole number from 1 to 1000, or `None` when omitted (AC-017).
+    Rejects a fractional number, an out-of-range number, and anything that is not a
+    number at all (for example the string "ten"), all with the same message.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise HTTPException(EVENT_CAPACITY_INVALID.status_code, EVENT_CAPACITY_INVALID.message)
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, float):
+        if not value.is_integer():
+            raise HTTPException(EVENT_CAPACITY_INVALID.status_code, EVENT_CAPACITY_INVALID.message)
+        number = int(value)
+    else:
+        text = value.strip()
+        try:
+            number = int(text)
+        except ValueError:
+            raise HTTPException(
+                EVENT_CAPACITY_INVALID.status_code, EVENT_CAPACITY_INVALID.message
+            ) from None
+    if not 1 <= number <= 1000:
+        raise HTTPException(EVENT_CAPACITY_INVALID.status_code, EVENT_CAPACITY_INVALID.message)
+    return number
+
+
+def validate_event_create(body: EventCreate) -> dict:
+    """`body`'s fields, validated and ready to store (AC-014..AC-018): required fields
+    present, lengths within their limits, the start time in the future relative to the
+    chosen timezone, and capacity a whole number from 1 to 1000. Raises the matching
+    `HTTPException` on the first rule a submission breaks.
+    """
+    title = _required_text(body.title, EVENT_TITLE_REQUIRED)
+    location = _required_text(body.location, EVENT_LOCATION_REQUIRED)
+    if body.start is None:
+        raise HTTPException(EVENT_START_REQUIRED.status_code, EVENT_START_REQUIRED.message)
+    timezone = _required_text(body.timezone, EVENT_TIMEZONE_REQUIRED)
+
+    _validated_length(title, 120, EVENT_TITLE_TOO_LONG)
+    _validated_length(location, 200, EVENT_LOCATION_TOO_LONG)
+    _validated_length(body.description, 2000, EVENT_DESCRIPTION_TOO_LONG)
+
+    start_at = localize_start(body.start, timezone)
+    if start_at <= datetime.now(UTC):
+        raise HTTPException(EVENT_START_NOT_FUTURE.status_code, EVENT_START_NOT_FUTURE.message)
+
+    capacity = validate_capacity(body.capacity)
+
+    return {
+        "title": title,
+        "description": body.description,
+        "location": location,
+        "start_at": start_at,
+        "timezone": timezone,
+        "capacity": capacity,
+    }
 
 
 def _event_read(event: Event) -> EventRead:
@@ -132,23 +234,33 @@ def list_events(
     return [_event_read(event) for event in events]
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        EVENT_TITLE_REQUIRED.status_code: {
+            "description": (
+                f"{EVENT_TITLE_REQUIRED.message} / {EVENT_LOCATION_REQUIRED.message} / "
+                f"{EVENT_START_REQUIRED.message} / {EVENT_TIMEZONE_REQUIRED.message} / "
+                f"{EVENT_START_NOT_FUTURE.message} / {EVENT_CAPACITY_INVALID.message} / "
+                f"{EVENT_TITLE_TOO_LONG.message} / {EVENT_LOCATION_TOO_LONG.message} / "
+                f"{EVENT_DESCRIPTION_TOO_LONG.message}"
+            ),
+        },
+    },
+)
 def create_event(
     body: EventCreate,
     organiser: Annotated[User, Depends(current_organiser)],
     db: Annotated[DbSession, Depends(get_db)],
 ) -> EventRead:
+    fields = validate_event_create(body)
     event = Event(
         id=str(uuid4()),
         organiser_id=organiser.id,
-        title=body.title,
-        description=body.description,
-        location=body.location,
-        start_at=_as_aware(body.start),
-        timezone=body.timezone,
-        capacity=body.capacity,
         rsvps_closed=False,
         created_at=datetime.now(UTC),
+        **fields,
     )
     db.add(event)
     db.commit()

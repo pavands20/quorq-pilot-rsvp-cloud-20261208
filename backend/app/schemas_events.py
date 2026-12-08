@@ -12,16 +12,24 @@ from app.api_model import ApiModel
 
 
 class EventCreate(ApiModel):
-    """POST /events body. `location` is optional: a title, a start and a timezone are
-    enough to create an event; it can be filled in later with PUT.
+    """POST /events body (AC-014).
+
+    Title, location, start and timezone are required and description and capacity are
+    optional, but none of them is constrained here with a Pydantic `Field`: a missing or
+    out-of-range value here would fail with a generic 422 before the handler ever saw
+    it (US-006.1's own validation step), so every field stays loosely typed and the
+    handler checks presence, length, the future-start rule and the capacity range
+    itself, returning the exact 400 and message AC-015..AC-018 ask for. `capacity`
+    accepts `int | float | str` so a fractional or non-numeric value reaches the
+    handler as given, rather than being coerced or rejected by Pydantic first.
     """
 
-    title: str
+    title: str | None = None
     description: str | None = None
     location: str | None = None
-    start: datetime
-    timezone: str
-    capacity: int | None = None
+    start: datetime | None = None
+    timezone: str | None = None
+    capacity: int | float | str | None = None
 
 
 class EventUpdate(ApiModel):
