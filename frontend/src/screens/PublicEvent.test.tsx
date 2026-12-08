@@ -1,0 +1,107 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+
+import Screen from "./PublicEvent";
+import { formatEventDateLong } from "@/lib/timezone";
+
+// The generated client's createClient() captures `globalThis.fetch` once, at module
+// load (test-setup.ts's own stub, the 503 "No API in unit tests" response). Replacing
+// `globalThis.fetch` later in a test does not reach it, so a test that needs a
+// particular response queues one on that same captured mock instead.
+function mockFetchOnce(status: number, body: unknown) {
+  const fetchMock = globalThis.fetch as unknown as {
+    mockImplementationOnce: (fn: () => Promise<Response>) => void;
+  };
+  fetchMock.mockImplementationOnce(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      }),
+  );
+}
+
+const EVENT = {
+  title: "Harbour Rowing Club: winter season launch",
+  description:
+    "Boats go in the water at 7 pm sharp, so come early if you need a hand with the trailer.",
+  location: "Shed 3, Princes Wharf, 147 Quay Street, Auckland",
+  start: "2027-01-16T05:30:00Z",
+  timezone: "Pacific/Auckland",
+  rsvpOpen: true,
+};
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Screen />
+    </MemoryRouter>,
+  );
+}
+
+describe("Public Event & RSVP", () => {
+  it("[AC-033] shows the title, date, start time in the event's timezone, location and description, plus the RSVP form", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByText(EVENT.title)).toBeInTheDocument());
+
+    const { dateLong, time, tzName } = formatEventDateLong(EVENT.start, EVENT.timezone);
+    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    expect(screen.getByText(dateLong)).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(escape(time))).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(new RegExp(escape(tzName))).length).toBeGreaterThan(0);
+    expect(screen.getByText(EVENT.location)).toBeInTheDocument();
+    expect(screen.getByText(EVENT.description)).toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: "Your answer" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send my answer" })).toBeInTheDocument();
+  });
+
+  it("[AC-033] shows a loading state before the event details arrive", () => {
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    expect(screen.getByText("Loading the event details.")).toBeInTheDocument();
+  });
+
+  it("[AC-034] shows no attendee names, no headcount and no guest emails once the page loads", async () => {
+    mockFetchOnce(200, EVENT);
+    const { container } = renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByText(EVENT.title)).toBeInTheDocument());
+
+    expect(container.textContent).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+    expect(screen.queryByText(/attending/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/headcount/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Who answered, how many are coming and every email address stay with the organiser. This page shows none of it, and the page itself is reachable only with the link you were sent.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-035] shows a clear 'event not found' message and no event details for an unknown link", async () => {
+    mockFetchOnce(404, { detail: "Event not found." });
+    renderAt("/public-event?token=does-not-exist");
+
+    await waitFor(() => expect(screen.getByText("We cannot find that event")).toBeInTheDocument());
+    expect(screen.queryByText(EVENT.title)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+  });
+
+  it("[AC-035] shows the 'event not found' message for a deleted event's link, the same as an unknown one", async () => {
+    mockFetchOnce(404, { detail: "Event not found." });
+    renderAt("/public-event?token=was-deleted");
+
+    await waitFor(() => expect(screen.getByText("We cannot find that event")).toBeInTheDocument());
+  });
+
+  it("[AC-035] shows the 'event not found' message when the page has no link token at all", () => {
+    renderAt("/public-event");
+
+    expect(screen.getByText("We cannot find that event")).toBeInTheDocument();
+  });
+});

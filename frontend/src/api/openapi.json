@@ -697,6 +697,9 @@
               }
             }
           },
+          "404": {
+            "description": "Event not found."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -748,6 +751,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Event not found."
           },
           "403": {
             "description": "RSVPs are closed because the event has started."

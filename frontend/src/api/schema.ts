@@ -1115,6 +1115,13 @@ export interface operations {
                     "application/json": components["schemas"]["PublicEventRead"];
                 };
             };
+            /** @description Event not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1152,6 +1159,13 @@ export interface operations {
             };
             /** @description RSVPs are closed because the event has started. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Event not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
