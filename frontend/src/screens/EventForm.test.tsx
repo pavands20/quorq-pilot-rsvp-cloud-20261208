@@ -134,6 +134,41 @@ describe("Event Form", () => {
     expect(screen.getByText(/Keep it to 2000 or fewer\./)).toBeInTheDocument();
   }, 20000);
 
+  it("[AC-019] sends the chosen timezone to the generated client when creating the event", async () => {
+    mockFetchOnce(201, {
+      id: "evt_2",
+      title: "Winter social",
+      start: new Date().toISOString(),
+      timezone: "America/New_York",
+      rsvpsClosed: false,
+      linkToken: "hard-to-guess-token",
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    const { date, time } = futureParts();
+    await user.type(screen.getByLabelText("Title"), "Winter social");
+    await user.type(screen.getByLabelText("Location"), "The Boathouse, Bristol");
+    await user.type(screen.getByLabelText("Date"), date);
+    await user.type(screen.getByLabelText("Start time"), time);
+    await user.selectOptions(screen.getByLabelText(/Timezone/), "America/New_York");
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
+
+    const fetchMock = globalThis.fetch as unknown as {
+      mock: { calls: Array<[Request, unknown]> };
+    };
+    const call = fetchMock.mock.calls.at(-1)!;
+    const sentBody = JSON.parse(await call[0].clone().text());
+    expect(sentBody.timezone).toBe("America/New_York");
+  });
+
   it("[AC-014] creates the event through the generated client and shows its public link", async () => {
     mockFetchOnce(201, {
       id: "evt_1",

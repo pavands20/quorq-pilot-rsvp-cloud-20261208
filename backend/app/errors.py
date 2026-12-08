@@ -63,3 +63,17 @@ EVENT_LOCATION_TOO_LONG = ApiError(
 EVENT_DESCRIPTION_TOO_LONG = ApiError(
     status.HTTP_400_BAD_REQUEST, "Description must be at most 2000 characters."
 )
+
+# POST /events/{id}/close (AC-020): RSVPs cannot be reopened once the event's start
+# time, evaluated in its own chosen timezone, has already passed.
+EVENT_CANNOT_REOPEN_STARTED = ApiError(
+    status.HTTP_400_BAD_REQUEST,
+    "RSVPs cannot be reopened because the start time has already passed.",
+)
+
+# POST .../rsvps and POST /public/events/{link_token}/rsvp (AC-020): the event's start
+# time, evaluated in its own chosen timezone, has already passed, so RSVPs auto-close
+# even when the organiser never closed them explicitly.
+EVENT_RSVP_CLOSED_STARTED = ApiError(
+    status.HTTP_403_FORBIDDEN, "RSVPs are closed because the event has started."
+)

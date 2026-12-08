@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
+import { formatEventDateLong } from "@/lib/timezone";
 
 const { Button, Select, Badge, Stat, Empty } = UI;
 
@@ -15,9 +16,7 @@ const { Search, Check, FileText, Trash, Edit, Download, ArrowLeft } = Icons;
 const EVENT = {
   id: "evt_4821",
   title: "Ashgrove FC end of season dinner",
-  date: "Saturday 19 December 2026",
-  time: "19:30",
-  tzLabel: "GMT",
+  start: "2026-12-19T19:30:00Z",
   timezone: "Europe/London",
   location: "The Old Fire Station, 42 Bridge Street, Leeds",
   capacity: 60,
@@ -114,6 +113,8 @@ export default function Screen() {
   const ink = brand.primaryColor;
   const accent = brand.accentColor;
   const muted = brand.neutralColor;
+
+  const { dateLong, time, tzName } = formatEventDateLong(EVENT.start, EVENT.timezone);
 
   const [closed, setClosed] = React.useState(false);
   const [copy, setCopy] = React.useState("idle");
@@ -252,7 +253,7 @@ export default function Screen() {
             </h1>
             <p className="mt-3 text-[15px] leading-[1.5]" style={{ color: muted }}>
               <span style={{ fontVariantNumeric: "tabular-nums", color: ink }}>
-                {EVENT.date}, {EVENT.time} {EVENT.tzLabel}
+                {dateLong}, {time} {tzName}
               </span>
               <span className="mx-2" aria-hidden="true">
                 /

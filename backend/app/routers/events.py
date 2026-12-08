@@ -21,10 +21,12 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
 from app.errors import (
+    EVENT_CANNOT_REOPEN_STARTED,
     EVENT_CAPACITY_INVALID,
     EVENT_DESCRIPTION_TOO_LONG,
     EVENT_LOCATION_REQUIRED,
     EVENT_LOCATION_TOO_LONG,
+    EVENT_RSVP_CLOSED_STARTED,
     EVENT_START_NOT_FUTURE,
     EVENT_START_REQUIRED,
     EVENT_TIMEZONE_REQUIRED,
@@ -48,10 +50,6 @@ router = APIRouter(prefix="/events", tags=["Events"])
 _EVENT_NOT_FOUND = "Event not found."
 
 
-def _as_aware(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
-
-
 def _required_text(value: str | None, error: ApiError) -> str:
     """A required string field (AC-015): refused when missing or blank."""
     if value is None or not value.strip():
@@ -65,20 +63,37 @@ def _validated_length(value: str | None, limit: int, error: ApiError) -> None:
         raise HTTPException(error.status_code, error.message)
 
 
+def _zone(timezone: str) -> ZoneInfo:
+    """`timezone` as a `ZoneInfo`, or the same refusal a missing timezone gets: an
+    unknown name does not name a zone any check (AC-019, AC-020) can proceed with.
+    """
+    try:
+        return ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise HTTPException(
+            EVENT_TIMEZONE_REQUIRED.status_code, EVENT_TIMEZONE_REQUIRED.message
+        ) from exc
+
+
 def localize_start(start: datetime, timezone: str) -> datetime:
     """`start` as an aware instant, read as wall-clock time in `timezone` when it
     carries no offset of its own (AC-016). An unknown timezone name is refused the
     same way as a missing one, since neither names a zone creation can proceed with.
     """
-    try:
-        zone = ZoneInfo(timezone)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise HTTPException(
-            EVENT_TIMEZONE_REQUIRED.status_code, EVENT_TIMEZONE_REQUIRED.message
-        ) from exc
+    zone = _zone(timezone)
     if start.tzinfo is not None:
         return start.astimezone(zone)
     return start.replace(tzinfo=zone)
+
+
+def _event_started(event: Event) -> bool:
+    """Whether `event`'s start time has already passed (AC-020): `start_at` is the
+    absolute instant computed from the wall-clock time the organiser entered and the
+    event's own chosen timezone (`localize_start`), so comparing it against the
+    current instant evaluates the check against that timezone without redoing the
+    conversion.
+    """
+    return datetime.now(UTC) >= event.start_at
 
 
 def validate_capacity(value: int | float | str | None) -> int | None:
@@ -182,6 +197,10 @@ def record_rsvp(db: DbSession, event: Event, body: RsvpCreate) -> Rsvp:
     guests for anything but Yes, and refuses a Yes that would push the headcount past
     capacity, or any answer once RSVPs are closed.
     """
+    if _event_started(event):
+        raise HTTPException(
+            EVENT_RSVP_CLOSED_STARTED.status_code, EVENT_RSVP_CLOSED_STARTED.message
+        )
     if event.rsvps_closed:
         raise HTTPException(status.HTTP_410_GONE, "RSVPs are closed for this event.")
 
@@ -276,7 +295,20 @@ def get_event(
     return _event_read(owned_event(db, organiser, event_id))
 
 
-@router.put("/{event_id}")
+@router.put(
+    "/{event_id}",
+    responses={
+        EVENT_TITLE_REQUIRED.status_code: {
+            "description": (
+                f"{EVENT_TITLE_REQUIRED.message} / {EVENT_LOCATION_REQUIRED.message} / "
+                f"{EVENT_START_REQUIRED.message} / {EVENT_TIMEZONE_REQUIRED.message} / "
+                f"{EVENT_START_NOT_FUTURE.message} / {EVENT_CAPACITY_INVALID.message} / "
+                f"{EVENT_TITLE_TOO_LONG.message} / {EVENT_LOCATION_TOO_LONG.message} / "
+                f"{EVENT_DESCRIPTION_TOO_LONG.message}"
+            ),
+        },
+    },
+)
 def update_event(
     event_id: str,
     body: EventUpdate,
@@ -285,17 +317,34 @@ def update_event(
 ) -> EventRead:
     event = owned_event(db, organiser, event_id)
     if body.title is not None:
-        event.title = body.title
+        _validated_length(body.title, 120, EVENT_TITLE_TOO_LONG)
+        event.title = _required_text(body.title, EVENT_TITLE_REQUIRED)
     if body.description is not None:
+        _validated_length(body.description, 2000, EVENT_DESCRIPTION_TOO_LONG)
         event.description = body.description
     if body.location is not None:
-        event.location = body.location
-    if body.start is not None:
-        event.start_at = _as_aware(body.start)
-    if body.timezone is not None:
-        event.timezone = body.timezone
+        _validated_length(body.location, 200, EVENT_LOCATION_TOO_LONG)
+        event.location = _required_text(body.location, EVENT_LOCATION_REQUIRED)
+    if body.timezone is not None or body.start is not None:
+        # The start time is always re-evaluated against the event's chosen timezone
+        # (AC-019, AC-020), whether this edit changes the start, the timezone, or
+        # both: a new timezone alone must still be checked against the start already
+        # stored.
+        if body.timezone is not None:
+            timezone = _required_text(body.timezone, EVENT_TIMEZONE_REQUIRED)
+        else:
+            timezone = event.timezone
+        if body.start is not None:
+            start_at = localize_start(body.start, timezone)
+        else:
+            _zone(timezone)
+            start_at = event.start_at
+        if start_at <= datetime.now(UTC):
+            raise HTTPException(EVENT_START_NOT_FUTURE.status_code, EVENT_START_NOT_FUTURE.message)
+        event.start_at = start_at
+        event.timezone = timezone
     if body.capacity is not None:
-        event.capacity = body.capacity
+        event.capacity = validate_capacity(body.capacity)
     db.commit()
     return _event_read(event)
 
@@ -312,7 +361,14 @@ def delete_event(
     return {"detail": "Event deleted."}
 
 
-@router.post("/{event_id}/close")
+@router.post(
+    "/{event_id}/close",
+    responses={
+        EVENT_CANNOT_REOPEN_STARTED.status_code: {
+            "description": EVENT_CANNOT_REOPEN_STARTED.message,
+        },
+    },
+)
 def close_event(
     event_id: str,
     organiser: Annotated[User, Depends(current_organiser)],
@@ -320,6 +376,11 @@ def close_event(
     body: CloseEventRequest | None = None,
 ) -> EventRead:
     event = owned_event(db, organiser, event_id)
+    reopening = body is not None and not body.rsvps_closed
+    if reopening and _event_started(event):
+        raise HTTPException(
+            EVENT_CANNOT_REOPEN_STARTED.status_code, EVENT_CANNOT_REOPEN_STARTED.message
+        )
     event.rsvps_closed = body.rsvps_closed if body is not None else True
     db.commit()
     return _event_read(event)
@@ -362,7 +423,15 @@ def download_rsvps_csv(
     )
 
 
-@router.post("/{event_id}/rsvps", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{event_id}/rsvps",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        EVENT_RSVP_CLOSED_STARTED.status_code: {
+            "description": EVENT_RSVP_CLOSED_STARTED.message,
+        },
+    },
+)
 def submit_rsvp_directly(
     event_id: str,
     body: RsvpCreate,

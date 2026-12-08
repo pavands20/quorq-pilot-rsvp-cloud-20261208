@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
+import { formatEventWhenShort } from "@/lib/timezone";
 
 const { Button, Tabs, Empty } = UI;
 
@@ -21,7 +22,8 @@ const EVENTS = [
   {
     id: "ev_7f3q",
     group: "upcoming",
-    when: "Thu 11 Dec 2026, 19:30 GMT",
+    start: "2026-12-11T19:30:00Z",
+    timezone: "Europe/London",
     title: "Thursday five-a-side, week 14",
     yes: 14,
     no: 3,
@@ -31,7 +33,8 @@ const EVENTS = [
   {
     id: "ev_a19m",
     group: "upcoming",
-    when: "Tue 15 Dec 2026, 18:00 GMT",
+    start: "2026-12-15T18:00:00Z",
+    timezone: "Europe/London",
     title: "Winter committee AGM",
     yes: 22,
     no: 5,
@@ -41,7 +44,8 @@ const EVENTS = [
   {
     id: "ev_c04t",
     group: "upcoming",
-    when: "Sat 19 Dec 2026, 19:00 GMT",
+    start: "2026-12-19T19:00:00Z",
+    timezone: "Europe/London",
     title: "Supper club: Sri Lankan night",
     yes: 18,
     no: 1,
@@ -51,7 +55,8 @@ const EVENTS = [
   {
     id: "ev_b62w",
     group: "upcoming",
-    when: "Fri 01 Jan 2027, 09:00 GMT",
+    start: "2027-01-01T09:00:00Z",
+    timezone: "Europe/London",
     title: "New Year hike, Box Hill loop",
     yes: 9,
     no: 0,
@@ -61,7 +66,8 @@ const EVENTS = [
   {
     id: "ev_d58h",
     group: "upcoming",
-    when: "Sun 10 Jan 2027, 11:00 GMT",
+    start: "2027-01-10T11:00:00Z",
+    timezone: "Europe/London",
     title: "Pottery studio open day",
     yes: 31,
     no: 2,
@@ -71,7 +77,8 @@ const EVENTS = [
   {
     id: "ev_m21p",
     group: "past",
-    when: "Thu 05 Nov 2026, 18:30 GMT",
+    start: "2026-11-05T18:30:00Z",
+    timezone: "Europe/London",
     title: "Bonfire night on the common",
     yes: 47,
     no: 6,
@@ -81,7 +88,8 @@ const EVENTS = [
   {
     id: "ev_k88r",
     group: "past",
-    when: "Sat 24 Oct 2026, 20:00 BST",
+    start: "2026-10-24T19:00:00Z",
+    timezone: "Europe/London",
     title: "Autumn quiz, round 4",
     yes: 16,
     no: 4,
@@ -91,7 +99,8 @@ const EVENTS = [
   {
     id: "ev_j40c",
     group: "past",
-    when: "Sat 12 Sep 2026, 18:00 BST",
+    start: "2026-09-12T17:00:00Z",
+    timezone: "Europe/London",
     title: "Shireen's leaving drinks",
     yes: 25,
     no: 8,
@@ -160,7 +169,7 @@ export default function Screen() {
   const scoped = EVENTS.filter((e) => tab === "all" || e.group === tab);
   const rows = scoped.map((e) => ({
     id: e.id,
-    when: e.when,
+    when: formatEventWhenShort(e.start, e.timezone),
     title: e.title,
     ledger: e.yes + " / " + e.no + " / " + e.maybe,
     status: e.status,

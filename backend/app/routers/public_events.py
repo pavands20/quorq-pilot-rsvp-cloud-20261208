@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
+from app.errors import EVENT_RSVP_CLOSED_STARTED
 from app.models import Event
 from app.routers.events import _rsvp_read, record_rsvp
 from app.schemas_events import PublicEventRead, RsvpCreate, RsvpRead
@@ -39,7 +40,15 @@ def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)])
     )
 
 
-@router.post("/{link_token}/rsvp", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{link_token}/rsvp",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        EVENT_RSVP_CLOSED_STARTED.status_code: {
+            "description": EVENT_RSVP_CLOSED_STARTED.message,
+        },
+    },
+)
 def submit_public_rsvp(
     link_token: str,
     body: RsvpCreate,

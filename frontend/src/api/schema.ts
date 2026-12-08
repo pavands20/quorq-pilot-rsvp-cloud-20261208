@@ -833,6 +833,13 @@ export interface operations {
                     "application/json": components["schemas"]["EventRead"];
                 };
             };
+            /** @description Title is required. / Location is required. / Date and start time are required. / Timezone is required. / Start time must be in the future. / Capacity must be a whole number from 1 to 1000. / Title must be at most 120 characters. / Location must be at most 200 characters. / Description must be at most 2000 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -901,6 +908,13 @@ export interface operations {
                     "application/json": components["schemas"]["EventRead"];
                 };
             };
+            /** @description RSVPs cannot be reopened because the start time has already passed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -966,6 +980,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RsvpRead"];
                 };
+            };
+            /** @description RSVPs are closed because the event has started. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1063,6 +1084,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RsvpRead"];
                 };
+            };
+            /** @description RSVPs are closed because the event has started. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
