@@ -5,6 +5,8 @@ generated route returns until it has been implemented. Every model is an ApiMode
 so its JSON uses camelCase names (app/api_model.py).
 """
 
+from pydantic import EmailStr, Field
+
 from app.api_model import ApiModel
 
 
@@ -30,3 +32,20 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class SignUpRequest(ApiModel):
+    """POST /auth/sign-up. Email format and password length are enforced here, at the
+    model, so an organiser sees a clear message (AC-002, AC-004) before any handler runs.
+    """
+
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+
+class SignUpResponse(ApiModel):
+    """What a successful sign-up returns: the new organiser, signed in (AC-001)."""
+
+    id: str
+    email: str
+    token: str

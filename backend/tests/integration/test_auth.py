@@ -51,3 +51,85 @@ def test_the_seed_makes_its_users_once(db_session: Session) -> None:
 
     assert seed(db_session, settings) == 2
     assert seed(db_session, settings) == 0
+
+
+# US-001.5: Sign-up integration tests (TC-007, TC-009, TC-010, TC-012, TC-014)
+
+
+def test_tc007_sign_up_with_valid_email_and_password_creates_account_and_signs_in(
+    client: TestClient,
+) -> None:
+    email = "alice@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+
+    assert signup_response.status_code in (200, 201)
+    tok = signup_response.json()["token"]
+
+    me_response = client.get("/me", headers={"Authorization": f"Bearer {tok}"})
+
+    assert me_response.status_code == 200
+    assert me_response.json()["email"] == email
+
+
+def test_tc009_password_never_exposed_and_sign_in_works_after_sign_up(
+    client: TestClient,
+) -> None:
+    email = "carol@example.com"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+
+    assert signup_response.status_code in (200, 201)
+    assert pw not in signup_response.text
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": pw})
+
+    assert signin_response.status_code == 200
+    assert signin_response.json().get("token")
+
+
+def test_tc010_sign_up_refused_when_password_is_too_short(client: TestClient) -> None:
+    email = "frank@example.com"
+    pw = secrets.token_urlsafe(16)[:7]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+
+    assert signup_response.status_code in (400, 422)
+    message = str(signup_response.json()).lower()
+    assert "8" in message
+    assert "character" in message
+    assert "password" in message
+
+    signin_response = client.post("/auth/sign-in", json={"email": email, "password": pw})
+
+    assert signin_response.status_code == 401
+
+
+def test_tc012_sign_up_refused_when_email_already_registered(client: TestClient) -> None:
+    email = "bob@example.com"
+    first_pw = secrets.token_urlsafe(16)[:9]
+    second_pw = secrets.token_urlsafe(16)[:12]
+
+    first_response = client.post("/auth/sign-up", json={"email": email, "password": first_pw})
+    assert first_response.status_code in (200, 201)
+
+    second_response = client.post("/auth/sign-up", json={"email": email, "password": second_pw})
+
+    assert second_response.status_code in (400, 409)
+    message = str(second_response.json()).lower()
+    assert "already" in message
+    assert "registered" in message
+
+
+def test_tc014_sign_up_refused_when_email_format_is_invalid(client: TestClient) -> None:
+    email = "not-an-email"
+    pw = secrets.token_urlsafe(16)[:9]
+
+    signup_response = client.post("/auth/sign-up", json={"email": email, "password": pw})
+
+    assert signup_response.status_code in (400, 422)
+    message = str(signup_response.json()).lower()
+    assert "valid" in message
+    assert "email" in message
