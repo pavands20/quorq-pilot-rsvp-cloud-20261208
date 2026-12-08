@@ -36,7 +36,9 @@ def sign_in(body: SignInRequest, db: Annotated[DbSession, Depends(get_db)]) -> S
     # the response never reveals whether the email exists.
     organiser = find_user(db, body.email.strip())
     if organiser is None or not verify_password(body.password, organiser.password_hash or ""):
-        raise HTTPException(INVALID_CREDENTIALS.status_code, INVALID_CREDENTIALS.message)
+        # AC-006: one generic message for a wrong password and an unregistered email
+        # alike, naming the credentials rather than either specific case.
+        raise HTTPException(INVALID_CREDENTIALS.status_code, "Your credentials are incorrect.")
     token = create_session(db, organiser)
     db.commit()
     return SignInResponse(id=organiser.id, email=organiser.email, token=token)

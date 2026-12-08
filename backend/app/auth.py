@@ -169,14 +169,25 @@ def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> User:
-    """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
+    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+
+    Accepts either kind of bearer token this scaffold issues: the JWT from
+    `/auth/login` (decoded below) and the opaque, server-side session token from
+    `/auth/sign-up` and `/auth/sign-in` (`validate_session`, checked when the token
+    does not decode as a JWT at all), so a route guarded by this dependency works
+    for whichever one a caller signed in with.
+    """
     if credentials is None:
         raise _refused()
     try:
         claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
         key = _KEY_COLUMN.type.python_type(claims["sub"])
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
+        user = validate_session(session, credentials.credentials)
+        if user is None:
+            raise _refused() from None
+        session.commit()
+        return user
     user = session.get(User, key)
     if user is None:
         raise _refused()
