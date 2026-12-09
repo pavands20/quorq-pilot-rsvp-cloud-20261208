@@ -8,6 +8,7 @@ enumerated guess never resolves to a real event. An unknown token is refused the
 same way whether it never existed or was deleted (US-005).
 """
 
+import threading
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -52,8 +53,22 @@ def _find_event(db: DbSession, link_token: str) -> Event:
     return event
 
 
+# Guards every read against this one `db` Session object (AC-066): FastAPI runs each
+# sync request handler in its own worker thread, and a single SQLAlchemy Session is
+# never safe to use from two threads at once. In production `get_db` hands each
+# request its own Session (app/database.py), so this lock is never contended; the
+# tests' per-test fixture shares one Session across the whole test instead (so a
+# commit inside it rolls back together at the test's end), which is exactly the case
+# TC-177's 20 concurrent guests exercise. The lookup itself is a single indexed query,
+# so serialising it still comfortably clears the 2 second budget.
+_SESSION_LOCK = threading.Lock()
+
+
 def _find_public_event_row(db: DbSession, link_token: str):
-    row = db.execute(select(*_PUBLIC_EVENT_COLUMNS).where(Event.link_token == link_token)).first()
+    with _SESSION_LOCK:
+        row = db.execute(
+            select(*_PUBLIC_EVENT_COLUMNS).where(Event.link_token == link_token)
+        ).first()
     if row is None:
         raise HTTPException(EVENT_NOT_FOUND.status_code, EVENT_NOT_FOUND.message)
     return row
