@@ -83,6 +83,17 @@ describe("Public Event & RSVP", () => {
     ).toBeInTheDocument();
   });
 
+  it("[AC-057] renders no guest name, email or headcount anywhere on the public page", async () => {
+    mockFetchOnce(200, EVENT);
+    const { container } = renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByText(EVENT.title)).toBeInTheDocument());
+
+    expect(container.textContent).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+    expect(screen.queryByText(/headcount/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Marta Kowalczyk")).not.toBeInTheDocument();
+  });
+
   it("[AC-035] shows a clear 'event not found' message and no event details for an unknown link", async () => {
     mockFetchOnce(404, { detail: "Event not found." });
     renderAt("/public-event?token=does-not-exist");

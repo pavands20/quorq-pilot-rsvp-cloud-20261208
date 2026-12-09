@@ -362,6 +362,20 @@ describe("Event Dashboard", () => {
     expect(screen.getByText("3 of 60")).toBeInTheDocument();
   });
 
+  it("[AC-058] shows an error instead of guest emails when the guest list request is refused for another organiser's event", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(404, { detail: "Event not found." });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("The list did not load.")).toBeInTheDocument());
+    expect(screen.queryByText(/@/)).not.toBeInTheDocument();
+  });
+
   it("[AC-053] filters the guest list by response through the filtered endpoint", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
     mockFetchOnce(200, {
