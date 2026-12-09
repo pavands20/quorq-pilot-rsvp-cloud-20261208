@@ -64,21 +64,23 @@ export const slotTheme: SlotTheme = {
     empty: "px-3 py-10 text-center text-sm text-[var(--brand-fg-muted)] uppercase tracking-wider",
     error: "px-3 py-4 text-sm text-red-600 border-t-2 border-[var(--brand-primary)]",
     filter:
-      "h-8 px-2 text-xs uppercase tracking-wider bg-[var(--brand-surface)] text-[var(--brand-fg)] border-2 border-[var(--brand-primary)] rounded-[var(--brand-radius)] hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
+      "h-8 w-full sm:w-40 px-2 text-xs uppercase tracking-wider bg-[var(--brand-surface)] text-[var(--brand-fg)] border-2 border-[var(--brand-primary)] rounded-[var(--brand-radius)] hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
     head: "border-b-2 border-[var(--brand-primary)]",
     headCell:
       "px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-[var(--brand-fg)] font-[family-name:var(--brand-font-heading)]",
     pageButton:
       "h-7 min-w-7 px-2 text-xs uppercase tracking-wider bg-[var(--brand-surface)] text-[var(--brand-fg)] border-2 border-[var(--brand-primary)] rounded-[var(--brand-radius)] hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] disabled:opacity-40",
     pagination:
-      "flex items-center justify-end gap-2 px-3 py-2 border-t-2 border-[var(--brand-primary)] text-xs tabular-nums",
+      "flex flex-wrap items-center justify-end gap-2 px-3 py-2 border-t-2 border-[var(--brand-primary)] text-xs tabular-nums",
     root: "w-full bg-[var(--brand-bg)] border-2 border-[var(--brand-primary)] rounded-[var(--brand-radius)] font-[family-name:var(--brand-font-body)] text-[var(--brand-fg)]",
     row: "border-b border-[var(--brand-border)] hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
     search:
-      "h-8 w-64 px-2 text-sm bg-[var(--brand-surface)] text-[var(--brand-fg)] border-2 border-[var(--brand-primary)] rounded-[var(--brand-radius)] placeholder:text-[var(--brand-fg-muted)] hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
+      "h-8 w-full sm:w-64 px-2 text-sm bg-[var(--brand-surface)] text-[var(--brand-fg)] border-2 border-[var(--brand-primary)] rounded-[var(--brand-radius)] placeholder:text-[var(--brand-fg-muted)] hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
     skeleton: "h-4 w-full bg-[var(--brand-hover)] animate-pulse rounded-[var(--brand-radius)]",
-    table: "w-full border-collapse text-sm tabular-nums",
+    // Scoped to the table itself (no wrapper markup needed): `block` lets it scroll on its
+    // own axis at 360px while the rest of the prefab (toolbar, pagination) stays put.
+    table: "block w-full overflow-x-auto border-collapse text-sm tabular-nums",
     toolbar:
-      "flex items-center justify-between gap-3 px-3 py-2 border-b-2 border-[var(--brand-primary)]",
+      "flex flex-wrap items-center justify-between gap-3 px-3 py-2 border-b-2 border-[var(--brand-primary)]",
   },
 };

@@ -61,6 +61,17 @@ describe("Public Event & RSVP", () => {
     expect(screen.getByRole("button", { name: "Send my answer" })).toBeInTheDocument();
   });
 
+  it("[AC-062] keeps every form control full-width so the 360px viewport never scrolls sideways", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    expect(screen.getByLabelText("Your name").className).toMatch(/w-full/);
+    expect(screen.getByLabelText("Email").className).toMatch(/w-full/);
+    expect(screen.getByRole("button", { name: "Send my answer" }).className).toMatch(/w-full/);
+  });
+
   it("[AC-033] shows a loading state before the event details arrive", () => {
     renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
 
@@ -81,6 +92,17 @@ describe("Public Event & RSVP", () => {
         "Who answered, how many are coming and every email address stay with the organiser. This page shows none of it, and the page itself is reachable only with the link you were sent.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("[AC-057] renders no guest name, email or headcount anywhere on the public page", async () => {
+    mockFetchOnce(200, EVENT);
+    const { container } = renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByText(EVENT.title)).toBeInTheDocument());
+
+    expect(container.textContent).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+    expect(screen.queryByText(/headcount/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Marta Kowalczyk")).not.toBeInTheDocument();
   });
 
   it("[AC-035] shows a clear 'event not found' message and no event details for an unknown link", async () => {
@@ -378,6 +400,21 @@ describe("Public Event & RSVP", () => {
     );
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send my answer" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-066] paints the full event details from a single fetch, with no extra calls while filling the form", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByText(EVENT.title)).toBeInTheDocument());
+
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[] } };
+    const callsAfterLoad = fetchMock.mock.calls.length;
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Alex Rivers" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    expect(fetchMock.mock.calls.length).toBe(callsAfterLoad);
   });
 
   it("[AC-049] refuses a submission because RSVPs are closed once the event's start time has passed", async () => {

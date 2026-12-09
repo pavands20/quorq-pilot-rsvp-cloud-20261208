@@ -16,6 +16,14 @@
   --brand-bg: #ffffff;
 }
 
+html,
+body,
+#root {
+  /* NFR-008: nothing on any screen may force the 360px viewport to scroll sideways. */
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   background: var(--brand-background);
   color: var(--brand-fg);

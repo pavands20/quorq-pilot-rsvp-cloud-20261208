@@ -61,7 +61,7 @@ export default function Screen() {
       style={{ color: brand.primaryColor, fontFamily: brand.fontBody }}
     >
       <header
-        className="flex items-center justify-between px-10 py-5"
+        className="flex flex-wrap items-center justify-between gap-2 px-4 py-5 sm:px-10"
         style={{ borderBottom: rule }}
       >
         <p className="text-lg font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
@@ -71,7 +71,10 @@ export default function Screen() {
       </header>
 
       <div className="grid flex-1 grid-cols-1 md:grid-cols-[440px_minmax(0,1fr)]">
-        <main className="flex flex-col justify-center px-10 py-12" style={{ borderRight: rule }}>
+        <main
+          className="flex flex-col justify-center px-4 py-12 sm:px-10"
+          style={{ borderRight: rule }}
+        >
           <h1
             className="text-4xl font-bold tracking-tight"
             style={{ fontFamily: brand.fontHeading }}
@@ -169,63 +172,70 @@ export default function Screen() {
           )}
         </main>
 
-        <section aria-label="Service status" className="px-10 py-12">
-          <div className="flex items-baseline justify-between pb-3" style={{ borderBottom: rule }}>
+        <section aria-label="Service status" className="px-4 py-12 sm:px-10">
+          <div
+            className="flex flex-wrap items-baseline justify-between gap-2 pb-3"
+            style={{ borderBottom: rule }}
+          >
             <h2 className="text-sm font-bold uppercase tracking-[0.16em]">Service status</h2>
             <p className="text-xs tabular-nums" style={{ color: brand.neutralColor }}>
               Rolling 30 days, updated 07:00 UTC
             </p>
           </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr
-                className="text-left text-[11px] uppercase tracking-[0.14em]"
-                style={{ color: brand.neutralColor }}
-              >
-                <th scope="col" className="py-2 font-bold">
-                  Service
-                </th>
-                <th scope="col" className="py-2 font-bold">
-                  Region
-                </th>
-                <th scope="col" className="py-2 text-right font-bold">
-                  Uptime
-                </th>
-                <th scope="col" className="py-2 text-right font-bold">
-                  Latency
-                </th>
-                <th scope="col" className="py-2 text-right font-bold">
-                  State
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {STATUS.map((row) => (
+          {/* AC-063: the status grid stays a plain table, but scrolls on its own axis at
+              360px instead of widening the whole page. */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
                 <tr
-                  key={row.service}
-                  style={{ borderTop: `1px solid ${mix(brand.primaryColor, 18)}` }}
+                  className="text-left text-[11px] uppercase tracking-[0.14em]"
+                  style={{ color: brand.neutralColor }}
                 >
-                  <td className="py-2.5 font-semibold">{row.service}</td>
-                  <td className="py-2.5">{row.region}</td>
-                  <td className="py-2.5 text-right tabular-nums">{row.uptime}</td>
-                  <td className="py-2.5 text-right tabular-nums">{row.latency}</td>
-                  <td className="py-2.5 text-right">
-                    <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-                      <span
-                        aria-hidden
-                        className="h-2 w-2"
-                        style={{
-                          backgroundColor:
-                            row.state === "Operational" ? brand.primaryColor : brand.accentColor,
-                        }}
-                      />
-                      {row.state}
-                    </span>
-                  </td>
+                  <th scope="col" className="py-2 font-bold">
+                    Service
+                  </th>
+                  <th scope="col" className="py-2 font-bold">
+                    Region
+                  </th>
+                  <th scope="col" className="py-2 text-right font-bold">
+                    Uptime
+                  </th>
+                  <th scope="col" className="py-2 text-right font-bold">
+                    Latency
+                  </th>
+                  <th scope="col" className="py-2 text-right font-bold">
+                    State
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {STATUS.map((row) => (
+                  <tr
+                    key={row.service}
+                    style={{ borderTop: `1px solid ${mix(brand.primaryColor, 18)}` }}
+                  >
+                    <td className="py-2.5 font-semibold">{row.service}</td>
+                    <td className="py-2.5">{row.region}</td>
+                    <td className="py-2.5 text-right tabular-nums">{row.uptime}</td>
+                    <td className="py-2.5 text-right tabular-nums">{row.latency}</td>
+                    <td className="py-2.5 text-right">
+                      <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
+                        <span
+                          aria-hidden
+                          className="h-2 w-2"
+                          style={{
+                            backgroundColor:
+                              row.state === "Operational" ? brand.primaryColor : brand.accentColor,
+                          }}
+                        />
+                        {row.state}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="mt-10 pt-3 text-xs" style={{ borderTop: rule, color: brand.neutralColor }}>
             Passwords kept as salted hashes. Guest names and emails are visible only to the
             organiser who owns the event. Signing out ends the session on this browser.

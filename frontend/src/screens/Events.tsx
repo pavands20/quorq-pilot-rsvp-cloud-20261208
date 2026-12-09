@@ -71,24 +71,27 @@ function EventGroup({
       <h2 className="text-lg font-semibold tracking-tight" style={{ color: ink }}>
         {heading} <span style={{ color: quiet }}>({events.length})</span>
       </h2>
-      <table className="mt-2 w-full border-2 text-left" style={{ borderColor: ink }}>
-        <thead>
-          <tr className="border-b-2" style={{ borderColor: ink }}>
-            <th className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em]">
-              Date and start time
-            </th>
-            <th className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em]">Event</th>
-            <th className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em]">
-              Yes / No / Maybe
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.map((event) => (
-            <EventRow key={event.id} event={event} onOpen={() => onOpen(event)} />
-          ))}
-        </tbody>
-      </table>
+      {/* AC-063: scrolls on its own axis at 360px instead of widening the page. */}
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-2 text-left" style={{ borderColor: ink }}>
+          <thead>
+            <tr className="border-b-2" style={{ borderColor: ink }}>
+              <th className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em]">
+                Date and start time
+              </th>
+              <th className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em]">Event</th>
+              <th className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em]">
+                Yes / No / Maybe
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((event) => (
+              <EventRow key={event.id} event={event} onOpen={() => onOpen(event)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

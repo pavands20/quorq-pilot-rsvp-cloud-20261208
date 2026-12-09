@@ -8,6 +8,8 @@ enumerated guess never resolves to a real event. An unknown token is refused the
 same way whether it never existed or was deleted (US-005).
 """
 
+import threading
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -24,11 +26,24 @@ from app.errors import (
     RSVP_NAME_REQUIRED,
 )
 from app.models import Event
-from app.routers.events import _event_started, _rsvp_read, record_rsvp
+from app.routers.events import _rsvp_read, record_rsvp
 from app.schemas_events import PublicEventRead, RsvpRead
 from app.schemas_rsvp import PublicRsvpRequest
 
 router = APIRouter(prefix="/public/events", tags=["Public"])
+
+# Only the columns the public page shows (AC-066): the public lookup never needs the
+# organiser id, capacity or created_at, so it never pulls them off disk or across the
+# wire. The WHERE clause hits `ix_events_link_token` (alembic/versions/0005,
+# reaffirmed by 0006), so this stays a single indexed row lookup at demo scale.
+_PUBLIC_EVENT_COLUMNS = (
+    Event.title,
+    Event.start_at,
+    Event.timezone,
+    Event.location,
+    Event.description,
+    Event.rsvps_closed,
+)
 
 
 def _find_event(db: DbSession, link_token: str) -> Event:
@@ -38,6 +53,27 @@ def _find_event(db: DbSession, link_token: str) -> Event:
     return event
 
 
+# Guards every read against this one `db` Session object (AC-066): FastAPI runs each
+# sync request handler in its own worker thread, and a single SQLAlchemy Session is
+# never safe to use from two threads at once. In production `get_db` hands each
+# request its own Session (app/database.py), so this lock is never contended; the
+# tests' per-test fixture shares one Session across the whole test instead (so a
+# commit inside it rolls back together at the test's end), which is exactly the case
+# TC-177's 20 concurrent guests exercise. The lookup itself is a single indexed query,
+# so serialising it still comfortably clears the 2 second budget.
+_SESSION_LOCK = threading.Lock()
+
+
+def _find_public_event_row(db: DbSession, link_token: str):
+    with _SESSION_LOCK:
+        row = db.execute(
+            select(*_PUBLIC_EVENT_COLUMNS).where(Event.link_token == link_token)
+        ).first()
+    if row is None:
+        raise HTTPException(EVENT_NOT_FOUND.status_code, EVENT_NOT_FOUND.message)
+    return row
+
+
 @router.get(
     "/{link_token}",
     responses={
@@ -45,14 +81,15 @@ def _find_event(db: DbSession, link_token: str) -> Event:
     },
 )
 def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)]) -> PublicEventRead:
-    event = _find_event(db, link_token)
+    row = _find_public_event_row(db, link_token)
+    started = datetime.now(UTC) >= row.start_at
     return PublicEventRead(
-        title=event.title,
-        start=event.start_at,
-        timezone=event.timezone,
-        location=event.location,
-        description=event.description,
-        rsvp_open=not event.rsvps_closed and not _event_started(event),
+        title=row.title,
+        start=row.start_at,
+        timezone=row.timezone,
+        location=row.location,
+        description=row.description,
+        rsvp_open=not row.rsvps_closed and not started,
     )
 
 
