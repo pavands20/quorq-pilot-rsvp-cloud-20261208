@@ -402,6 +402,21 @@ describe("Public Event & RSVP", () => {
     expect(screen.queryByRole("button", { name: "Send my answer" })).not.toBeInTheDocument();
   });
 
+  it("[AC-066] paints the full event details from a single fetch, with no extra calls while filling the form", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByText(EVENT.title)).toBeInTheDocument());
+
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[] } };
+    const callsAfterLoad = fetchMock.mock.calls.length;
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Alex Rivers" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+
+    expect(fetchMock.mock.calls.length).toBe(callsAfterLoad);
+  });
+
   it("[AC-049] refuses a submission because RSVPs are closed once the event's start time has passed", async () => {
     mockFetchOnce(200, EVENT);
     renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");

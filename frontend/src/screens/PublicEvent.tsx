@@ -29,6 +29,24 @@ const RESPONSES = [
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Static (brand never changes at runtime): built once at module load rather than
+// re-created on every render, so typing in the form or a loading-state change does
+// no extra work on the page's critical render path (AC-066).
+const STYLE_TAG = (
+  <style>{`
+      .rsvp-in { animation: rsvpIn .22s ease-out both; }
+      @keyframes rsvpIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+      .ob-focus:focus-visible, .ob-choice input:focus-visible + span {
+        outline: 2px solid ${brand.accentColor}; outline-offset: 2px;
+      }
+      .ob-field:focus-visible { outline: 2px solid ${brand.accentColor}; outline-offset: 1px; }
+      @media (prefers-reduced-motion: reduce) {
+        .rsvp-in { animation: none; }
+        .ob-pulse { animation: none; }
+      }
+    `}</style>
+);
+
 function SpecRow({ term, children }) {
   return (
     <div className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-6">
@@ -114,9 +132,15 @@ export default function Screen() {
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState(null);
 
-  const { dateLong, time, tzName, weekday, day, monthYear } = event
-    ? formatEventDateLong(event.start, event.timezone)
-    : { dateLong: "", time: "", tzName: "", weekday: "", day: "", monthYear: "" };
+  // Memoized: the event's own fields are the only inputs, so this does not re-run the
+  // Intl formatter on every keystroke in the RSVP form once the page has painted.
+  const { dateLong, time, tzName, weekday, day, monthYear } = React.useMemo(
+    () =>
+      event
+        ? formatEventDateLong(event.start, event.timezone)
+        : { dateLong: "", time: "", tzName: "", weekday: "", day: "", monthYear: "" },
+    [event],
+  );
 
   const sharp = { borderRadius: brand.radius };
   const inputStyle = {
@@ -197,21 +221,6 @@ export default function Screen() {
 
   const chosen = RESPONSES.find((r) => r.value === (result ? result.response : form.response));
 
-  const styleTag = (
-    <style>{`
-      .rsvp-in { animation: rsvpIn .22s ease-out both; }
-      @keyframes rsvpIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-      .ob-focus:focus-visible, .ob-choice input:focus-visible + span {
-        outline: 2px solid ${brand.accentColor}; outline-offset: 2px;
-      }
-      .ob-field:focus-visible { outline: 2px solid ${brand.accentColor}; outline-offset: 1px; }
-      @media (prefers-reduced-motion: reduce) {
-        .rsvp-in { animation: none; }
-        .ob-pulse { animation: none; }
-      }
-    `}</style>
-  );
-
   // ---------- link not found (AC-035) ----------
   if (status === "notfound") {
     return (
@@ -219,7 +228,7 @@ export default function Screen() {
         className="min-h-full px-5 py-12 sm:px-8"
         style={{ backgroundColor: brand.backgroundColor, fontFamily: brand.fontBody }}
       >
-        {styleTag}
+        {STYLE_TAG}
         <div className="mx-auto max-w-2xl">
           <h1
             className="text-[32px] font-bold leading-tight tracking-tight sm:text-[38px]"
@@ -252,7 +261,7 @@ export default function Screen() {
       className="min-h-full px-5 py-10 sm:px-8"
       style={{ backgroundColor: brand.backgroundColor, fontFamily: brand.fontBody }}
     >
-      {styleTag}
+      {STYLE_TAG}
       <div className="mx-auto max-w-5xl">
         {/* header */}
         <p className={labelCls} style={{ color: brand.neutralColor }}>

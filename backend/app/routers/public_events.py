@@ -8,6 +8,7 @@ enumerated guess never resolves to a real event. An unknown token is refused the
 same way whether it never existed or was deleted (US-005).
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -24,11 +25,24 @@ from app.errors import (
     RSVP_NAME_REQUIRED,
 )
 from app.models import Event
-from app.routers.events import _event_started, _rsvp_read, record_rsvp
+from app.routers.events import _rsvp_read, record_rsvp
 from app.schemas_events import PublicEventRead, RsvpRead
 from app.schemas_rsvp import PublicRsvpRequest
 
 router = APIRouter(prefix="/public/events", tags=["Public"])
+
+# Only the columns the public page shows (AC-066): the public lookup never needs the
+# organiser id, capacity or created_at, so it never pulls them off disk or across the
+# wire. The WHERE clause hits `ix_events_link_token` (alembic/versions/0005,
+# reaffirmed by 0006), so this stays a single indexed row lookup at demo scale.
+_PUBLIC_EVENT_COLUMNS = (
+    Event.title,
+    Event.start_at,
+    Event.timezone,
+    Event.location,
+    Event.description,
+    Event.rsvps_closed,
+)
 
 
 def _find_event(db: DbSession, link_token: str) -> Event:
@@ -38,6 +52,13 @@ def _find_event(db: DbSession, link_token: str) -> Event:
     return event
 
 
+def _find_public_event_row(db: DbSession, link_token: str):
+    row = db.execute(select(*_PUBLIC_EVENT_COLUMNS).where(Event.link_token == link_token)).first()
+    if row is None:
+        raise HTTPException(EVENT_NOT_FOUND.status_code, EVENT_NOT_FOUND.message)
+    return row
+
+
 @router.get(
     "/{link_token}",
     responses={
@@ -45,14 +66,15 @@ def _find_event(db: DbSession, link_token: str) -> Event:
     },
 )
 def get_public_event(link_token: str, db: Annotated[DbSession, Depends(get_db)]) -> PublicEventRead:
-    event = _find_event(db, link_token)
+    row = _find_public_event_row(db, link_token)
+    started = datetime.now(UTC) >= row.start_at
     return PublicEventRead(
-        title=event.title,
-        start=event.start_at,
-        timezone=event.timezone,
-        location=event.location,
-        description=event.description,
-        rsvp_open=not event.rsvps_closed and not _event_started(event),
+        title=row.title,
+        start=row.start_at,
+        timezone=row.timezone,
+        location=row.location,
+        description=row.description,
+        rsvp_open=not row.rsvps_closed and not started,
     )
 
 
