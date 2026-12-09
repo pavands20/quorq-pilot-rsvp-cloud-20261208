@@ -3,6 +3,16 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## ed23db0f7088 — 2026-12-09
+
+**Commit:** `ed23db0`
+
+**Delivered:**
+- US-021: Guest emails kept private (assumption)
+- US-022: Guest data retention and no consent/erasure workflow (assumption)
+- US-023: Responsive web app usable at 360px
+- US-025: Public event page performance
+
 ## 51bfa90d6190 — 2026-12-08
 
 **Commit:** `51bfa90`
