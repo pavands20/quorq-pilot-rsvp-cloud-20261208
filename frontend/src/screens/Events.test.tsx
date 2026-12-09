@@ -104,6 +104,20 @@ describe("My Events", () => {
     expect(screen.getByRole("button", { name: /Create your first event/ })).toBeInTheDocument();
   });
 
+  it("[AC-063] scrolls the events table on its own axis instead of widening the page at 360px", async () => {
+    mockFetchOnce(200, [UPCOMING_EVENT]);
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Thursday five-a-side")).toBeInTheDocument());
+    const table = screen.getByText("Thursday five-a-side").closest("table");
+    expect(table?.parentElement?.className).toMatch(/overflow-x-auto/);
+  });
+
   it("shows an error state when the list fails to load, and lets the organiser try again", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
 

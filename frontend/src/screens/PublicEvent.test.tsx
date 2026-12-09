@@ -61,6 +61,17 @@ describe("Public Event & RSVP", () => {
     expect(screen.getByRole("button", { name: "Send my answer" })).toBeInTheDocument();
   });
 
+  it("[AC-062] keeps every form control full-width so the 360px viewport never scrolls sideways", async () => {
+    mockFetchOnce(200, EVENT);
+    renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
+
+    await waitFor(() => expect(screen.getByLabelText("Your name")).toBeInTheDocument());
+
+    expect(screen.getByLabelText("Your name").className).toMatch(/w-full/);
+    expect(screen.getByLabelText("Email").className).toMatch(/w-full/);
+    expect(screen.getByRole("button", { name: "Send my answer" }).className).toMatch(/w-full/);
+  });
+
   it("[AC-033] shows a loading state before the event details arrive", () => {
     renderAt("/public-event?token=k7m2p9xq4t8vzr3nb6ws");
 

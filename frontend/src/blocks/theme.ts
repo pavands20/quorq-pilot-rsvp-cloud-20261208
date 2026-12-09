@@ -7,10 +7,10 @@ const DEFAULTS: SlotTheme = {
     root: "w-full space-y-3",
     toolbar: "flex flex-wrap items-center gap-2",
     search:
-      "w-64 rounded-[var(--brand-radius)] border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1.5 text-sm",
+      "w-full sm:w-64 rounded-[var(--brand-radius)] border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1.5 text-sm",
     filter:
-      "w-40 rounded-[var(--brand-radius)] border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1.5 text-sm",
-    table: "w-full text-left text-sm",
+      "w-full sm:w-40 rounded-[var(--brand-radius)] border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-1.5 text-sm",
+    table: "block w-full overflow-x-auto text-left text-sm",
     head: "border-b border-[var(--brand-border)]",
     headCell: "px-3 py-2 font-medium",
     row: "border-b border-[var(--brand-border)] hover:bg-[var(--brand-surface)]",
@@ -18,7 +18,7 @@ const DEFAULTS: SlotTheme = {
     empty: "p-6 text-center text-sm",
     skeleton: "h-10 animate-pulse rounded-[var(--brand-radius)] bg-[var(--brand-border)]",
     error: "flex items-center gap-2 p-5 text-sm",
-    pagination: "flex items-center justify-between text-sm",
+    pagination: "flex flex-wrap items-center justify-between gap-2 text-sm",
     pageButton:
       "rounded-[var(--brand-radius)] border border-[var(--brand-border)] px-3 py-1 text-sm disabled:opacity-50",
   },

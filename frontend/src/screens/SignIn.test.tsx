@@ -26,4 +26,14 @@ describe("Sign In", () => {
     );
     expect(screen.getByText(/The only way back in is the original password/)).toBeVisible();
   });
+
+  it("[AC-063] scrolls the service status table on its own axis instead of widening the page at 360px", () => {
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+    const table = screen.getByRole("columnheader", { name: "Service" }).closest("table");
+    expect(table?.parentElement?.className).toMatch(/overflow-x-auto/);
+  });
 });

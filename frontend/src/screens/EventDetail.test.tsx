@@ -362,6 +362,33 @@ describe("Event Dashboard", () => {
     expect(screen.getByText("3 of 60")).toBeInTheDocument();
   });
 
+  it("[AC-063] scrolls the guest table on its own axis instead of widening the page at 360px", async () => {
+    mockFetchOnce(503, { detail: "No API in unit tests" });
+    mockFetchOnce(200, {
+      guests: [
+        {
+          id: "r1",
+          name: "Marta Kowalczyk",
+          email: "marta.kowalczyk@gmail.com",
+          response: "Yes",
+          extraGuests: 2,
+          answeredAt: "2026-12-07T12:36:00Z",
+        },
+      ],
+      headcount: 3,
+    });
+
+    render(
+      <MemoryRouter>
+        <Screen />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Marta Kowalczyk")).toBeInTheDocument());
+    const table = screen.getByText("Marta Kowalczyk").closest("table");
+    expect(table?.className).toMatch(/overflow-x-auto/);
+  });
+
   it("[AC-058] shows an error instead of guest emails when the guest list request is refused for another organiser's event", async () => {
     mockFetchOnce(503, { detail: "No API in unit tests" });
     mockFetchOnce(404, { detail: "Event not found." });
